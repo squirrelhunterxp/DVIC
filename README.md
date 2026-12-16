@@ -121,6 +121,8 @@ DVIC was made by a retired Army veteran for disabled veterans. The goal is to ge
 
 **If you work with veterans and want to try it, test it, or help it grow,** open an [Issue](../../issues) on this page, or reach Squirrel Hunter XP through [YouTube @SquirrelHunterXP](https://www.youtube.com/@SquirrelHunterXP).
 
+**Goes with [Keyboard Recon](https://github.com/squirrelhunterxp/keyboard-recon)**, a free typing school and typing game with Disabled Veteran Access built in (play it at [keyboard-recon.netlify.app](https://keyboard-recon.netlify.app)). DVIC fits the controller to the veteran; Keyboard Recon fits the keyboard and the typing lessons.
+
 Wanted: VA staff and therapists to try it with veterans, veteran gaming nonprofits, and developers to help with Xbox mode, Linux and Mac.
 
 ## Privacy
