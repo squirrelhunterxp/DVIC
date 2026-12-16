@@ -12,6 +12,9 @@ Credits: **Squirrel Hunter XP** ([YouTube @SquirrelHunterXP](https://www.youtube
 
 ---
 
+![DVIC live page](docs/images/live-page.png)
+*The live page: what the game sees, each controller, the drift fix at work, and the red PANIC button on top.*
+
 ## What it does
 
 | Part | What you get |
@@ -54,6 +57,21 @@ Set it in `profiles/default.json` (`"output": "screen"`), or on the live page.
 ## Results (coming)
 
 Squirrel Hunter XP is running the full official check-ups himself. His results go in the `results/` folder, with charts, including how the numbers change when he plays different ways (one stick vs both, regular controller vs two-handed setup, with and without the DVIC fixers).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Controller test view](docs/images/controller-test-view.png) | ![Settings and problem fixers](docs/images/settings-fixers.png) |
+| **Controller test view**: every controller with its own printed button names | **Settings + fixers**: double-press, flicker and missed-tap fixes, curves, dead zones, mirror filter, drift fix |
+| ![Chase the Squirrel](docs/images/chase-the-squirrel.png) | ![Double-Tap Test](docs/images/double-tap-test.png) |
+| **Chase the Squirrel**: keep your pink dot on Hazelnut's yellow dot, dot on dot | **Double-Tap Test**: tap when Hazelnut's acorn drops on the button |
+
+**Sample results** (from a robot test run, not a real person) — what you get at the end of each test, with recommended settings:
+
+| | |
+|---|---|
+| ![Sample Chase the Squirrel results](docs/images/sample-chase-results.png) | ![Sample Double-Tap results](docs/images/sample-double-tap-results.png) |
 
 ## Check-up tests without installing anything
 
