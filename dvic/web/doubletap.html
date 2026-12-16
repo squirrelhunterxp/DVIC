@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>DVIC Double-Tap Test — Squirrel Hunter XP</title>
+<meta name="claude:search" content="A controller check-up game: a red squirrel drops acorns on game controller buttons and you tap once, twice, hold, tap to a beat and mash. It reads the controller at full speed and ends with charts, a log and an AI prompt. Dark green screen with a big controller drawing.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#141a14;--pan:#1f281f;--tx:#e8e8d8;--mute:#9aa38c;--gold:#ffd54a;--good:#5fd35f;--bad:#ff6666;--blue:#4aa3ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Arial,sans-serif;text-align:center;overflow-x:hidden}
+#hdr{font-size:22px;color:var(--gold);margin-top:8px;font-weight:700}
+#pad{font-size:15px;color:#8fb8ff;min-height:20px}
+#big{font-size:68px;font-weight:900;height:86px;line-height:86px;letter-spacing:1px;transition:color .15s}
+#msg{font-size:23px;min-height:64px;max-width:1500px;margin:0 auto;color:#cfe;padding:0 20px}
+#st{font-size:16px;color:#9a9}
+.credit{font-size:14px;color:#786;margin:6px}
+button{font-size:22px;padding:12px 26px;margin:6px;border-radius:12px;border:0;font-weight:800;cursor:pointer}
+.panel{max-width:1100px;margin:16px auto;background:var(--pan);border:2px solid var(--gold);border-radius:14px;padding:18px 24px;text-align:left;font-size:19px}
+.panel h2{color:var(--gold);margin:0 0 10px}
+.choice{display:inline-block;margin:6px 8px 6px 0;padding:12px 18px;border-radius:12px;background:#2c3a2c;border:3px solid #3e4e3e;cursor:pointer;font-weight:700}
+.choice.sel{border-color:var(--gold);background:#3b4a24}
+#end{display:none;max-width:1700px;margin:10px auto;text-align:left}
+#log{white-space:pre-wrap;font-size:13px;max-height:380px;overflow:auto;background:#0b0f0b;padding:10px;border-radius:8px}
+#charts{width:100%;background:var(--bg);border-radius:10px}
+.ok{color:var(--good);font-weight:700}
+</style></head><body>
+<div id="hdr">DVIC DOUBLE-TAP TEST — Hazelnut's acorn drop</div>
+<div id="pad">Press any button on your controller so this page can see it</div>
+<div id="big"></div>
+<div id="msg"></div>
+
+<div id="setup" class="panel">
+ <h2>Before we start (30 seconds)</h2>
+ <div><b>1. Which letters are printed on your controller's bottom face button?</b></div>
+ <div id="lay"></div>
+ <div style="margin-top:12px"><b>2. Sound:</b> turn your speakers or headset on. A voice tells you each step once, and every step is also written here.</div>
+ <div style="margin-top:12px"><b>3. How it works:</b> a practice round first (doesn't count). Part 1: tap once, then tap twice, when the acorn drops. Break. Part 2: tap with a beat, hold, mash. About 12 minutes in all.</div>
+ <div style="margin-top:8px;color:var(--mute)">Doesn't matter: which hand you hold it with, the room, the time of day. Hold the controller the way you normally play.</div>
+ <div style="margin-top:8px;color:var(--mute)">Not medical advice, just a game test. It's XP, not MD.</div>
+ <div style="text-align:center;margin-top:14px"><button id="go" style="background:#5c5;color:#031">START THE TEST</button></div>
+</div>
+
+<div id="brk" class="panel" style="display:none;text-align:center">
+ <h2>Part 1 done — take a break</h2>
+ <div>Rest your hands as long as you like. Nothing is recording.</div>
+ <div style="margin-top:8px">When you're ready: click <b>CONTINUE</b>, or press <b id="startName">start (+)</b> on the controller.</div>
+ <button id="cont" style="background:#5c5;color:#031;margin-top:12px">CONTINUE TO PART 2</button>
+</div>
+
+<canvas id="cv"></canvas>
+<div id="st"></div>
+<div class="credit">Credits: Squirrel Hunter XP · Claude AI · XP, not MD · Not medical advice, just a recommendation</div>
+
+<div id="end">
+ <div class="panel" style="max-width:1700px">
+  <h2>YOUR RESULTS</h2>
+  <div>The charts below are yours. Save them, then save the log and give it to your own AI agent. It acts as "Doc XP". NOT MEDICAL ADVICE — just a recommendation.</div>
+  <div style="margin:8px 0">
+   <button id="spng" style="background:#fc5">SAVE CHARTS (picture)</button>
+   <button id="sf" style="background:#fc5">SAVE LOG + AI PROMPT</button>
+   <button id="cp" style="background:#8bf">COPY LOG + PROMPT</button>
+   <button id="sr" style="background:#ccc">SAVE RAW DATA (CSV)</button>
+   <span id="ok" class="ok"></span>
+  </div>
+ </div>
+ <canvas id="charts"></canvas>
+ <div class="panel" style="max-width:1700px"><pre id="log"></pre></div>
+</div>
+
+<script>
+"use strict";
+// ======================================================================
+//  DVIC Double-Tap Test — standalone web page (runs anywhere with Chrome/Edge)
+//  Credits: Squirrel Hunter XP · Claude AI
+// ======================================================================
+const $=id=>document.getElementById(id);
+// ---------- printed button names (his rule: use what is PRINTED on the device) ----------
+const LAYOUTS={
+ nin:{label:'B on the bottom (8BitDo / Nintendo style)',f:{0:'B',1:'A',2:'Y',3:'X'},bump:['L','R'],trig:['ZL','ZR'],sel:'select (−)',start:'start (+)'},
+ xbox:{label:'A on the bottom (Xbox style)',f:{0:'A',1:'B',2:'X',3:'Y'},bump:['LB','RB'],trig:['LT','RT'],sel:'view',start:'menu'},
+ ps:{label:'✕ on the bottom (PlayStation)',f:{0:'✕',1:'○',2:'□',3:'△'},bump:['L1','R1'],trig:['L2','R2'],sel:'create',start:'options'}};
+let LAY=LAYOUTS[localStorage.getItem('dvic_layout')||'nin']||LAYOUTS.nin;
+const POS={0:'bottom',1:'right',2:'left',3:'top'};
+function NAME(i){if(i<=3)return LAY.f[i]+' ('+POS[i]+')';return {4:LAY.bump[0]+' bumper',5:LAY.bump[1]+' bumper',6:LAY.trig[0]+' trigger',7:LAY.trig[1]+' trigger',8:LAY.sel,9:LAY.start,12:'d-pad up',13:'d-pad down',14:'d-pad left',15:'d-pad right',16:'home'}[i]||('button '+i);}
+function SAY(i){const sp=s=>s.replace('✕','cross').replace('○','circle').replace('□','square').replace('△','triangle');
+ if(i<=3)return sp(LAY.f[i])+', the '+POS[i]+' button';
+ if(i===6||i===7){const t=LAY.trig[i-6];return (t.length===2&&t[0]==='Z'?'Z '+t[1]:t.split('').join(' '))+', the '+(i===6?'left':'right')+' trigger';}
+ if(i===4||i===5)return 'the '+(i===4?'left':'right')+' bumper';
+ return NAME(i);}
+function LBL(i){if(i<=3)return LAY.f[i];return {4:LAY.bump[0],5:LAY.bump[1],6:LAY.trig[0],7:LAY.trig[1],8:'−',9:'+',12:'▲',13:'▼',14:'◀',15:'▶',16:'⌂'}[i];}
+// ---------- the plan ----------
+const P1=[{mode:'single',b:0,n:3,practice:1},
+ {mode:'single',b:0,n:5},{mode:'single',b:1,n:5},{mode:'single',b:2,n:5},{mode:'single',b:3,n:5},
+ {mode:'single',b:5,n:4},{mode:'single',b:7,n:4},{mode:'single',b:4,n:4},{mode:'single',b:6,n:4},{mode:'single',b:13,n:4},
+ {mode:'double',b:0,n:4},{mode:'double',b:1,n:4},{mode:'double',b:13,n:4},{mode:'double',b:5,n:3}];
+const P2=[{mode:'hold',b:0,dur:2,practice:1},
+ {mode:'rhythm',b:0,r:2,dur:5},{mode:'rhythm',b:0,r:4,dur:5},{mode:'rhythm',b:0,r:6,dur:5},
+ {mode:'rhythm',b:13,r:2,dur:5},{mode:'rhythm',b:13,r:4,dur:5},
+ {mode:'hold',b:0,dur:3},{mode:'hold',b:0,dur:3},{mode:'hold',b:7,dur:3},{mode:'hold',b:7,dur:3},{mode:'hold',b:13,dur:3},
+ {mode:'mash',b:0,dur:5},{mode:'mash',b:13,dur:5}];
+const PLAN=P1.concat([{mode:'break'}],P2);
+// ---------- state ----------
+const S={ev:[],round:-1,running:0,target:-1,phase:'setup',cue:0,cueEnd:0,letgo:0,holdStart:0,holdDur:3,beats:[],allBeats:[],iv:500,mashEnd:0,
+ reads:0,rps:0,held:new Set(),mute:false,results:[],msg:'',big:'',bigColor:'#fff',pad:'',speaking:false,fx:[],hitFlash:0,startT:0,cuesDone:0,cuesTotal:0};
+window.DT=S;
+// ---------- read the controller at full speed ----------
+let prev=[];
+function read(){const pads=navigator.getGamepads?navigator.getGamepads():[];let p=null;for(const g of pads){if(g&&g.connected!==false){p=g;break;}}
+ if(!p)return;S.reads++;if(S.pad!==p.id){S.pad=p.id;$('pad').textContent='Controller: '+p.id;}
+ const t=performance.now();const now=[];
+ p.buttons.forEach((b,i)=>{now[i]=(b.pressed||b.value>0.5)?1:0;if(now[i]!==(prev[i]||0)){S.ev.push([+t.toFixed(1),i,now[i],S.round,S.running]);if(now[i])S.held.add(i);else S.held.delete(i);if(onBtn)onBtn(i,now[i],t);}});prev=now;}
+let onBtn=null;
+setInterval(read,2);setInterval(()=>{S.rps=S.reads;S.reads=0;},1000);
+// ---------- sound + voice ----------
+let ac=null;function A(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac;}
+function tone(f,d,v,type,at,f2){if(S.mute)return;const a=A(),o=a.createOscillator(),g=a.createGain();const t0=at==null?a.currentTime:at;o.type=type||'square';o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+d);g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+d);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+d+0.02);}
+const sfx={pop:()=>{tone(520,0.09,0.4,'triangle',null,980);},hit:()=>{tone(880,0.07,0.25,'sine');},
+ letgo:()=>{tone(880,0.18,0.4,'sawtooth');tone(660,0.3,0.4,'sawtooth',A().currentTime+0.18);},stop:()=>tone(300,0.35,0.4,'square'),
+ ready:()=>tone(660,0.12,0.25,'sine'),go:()=>tone(990,0.18,0.3,'sine')};
+let voice=null;function pickV(){const vs=speechSynthesis.getVoices();voice=vs.find(v=>v.name==='Google US English')||vs.find(v=>/Zira|Aria|Jenny|female/i.test(v.name))||vs.find(v=>v.lang==='en-US')||null;}
+pickV();speechSynthesis.onvoiceschanged=pickV;
+function say(t,show=true){if(show)S.msg=t;return new Promise(res=>{if(S.mute){res();return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1.0;
+ S.speaking=true;let done=false;const fin=()=>{if(!done){done=true;S.speaking=false;res();}};u.onend=fin;u.onerror=fin;setTimeout(fin,1500+t.length*95);speechSynthesis.speak(u);});}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,timeout){const t0=performance.now();while(!fn()){if(timeout&&performance.now()-t0>timeout)return false;await sleep(2);}return true;}
+const lastEv=(b,d)=>{for(let k=S.ev.length-1;k>=0;k--){const e=S.ev[k];if(e[1]===b&&e[2]===d)return e[0];}return performance.now();};
+// ---------- HANDS OFF -> READY -> GO (RULES 10) ----------
+async function gate(){S.big='HANDS OFF';S.bigColor='#9ab';let calm=performance.now(),t=performance.now(),nag=false;
+ while(true){const n=performance.now();if(S.held.size){calm=n;if(!nag&&n-t>2000){nag=true;say('Let go of all buttons.',false);}}if(n-calm>1000&&!S.speaking)break;await sleep(20);}
+ S.big='READY';S.bigColor='#ffd54a';sfx.ready();await say('Ready.',false);await sleep(250);S.big='GO';S.bigColor='#5f5';sfx.go();await say('Go.',false);}
+function burst(b,color){const g=geo(b);for(let k=0;k<22;k++){const a=Math.random()*Math.PI*2,v=2+Math.random()*5;S.fx.push({x:g.x,y:g.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.5,life:1,c:color});}}
+// ---------- SINGLE / DOUBLE taps ----------
+async function tapRound(p){const nm=SAY(p.b);const dbl=p.mode==='double';
+ const res={mode:p.mode,b:p.b,practice:!!p.practice,cues:[],tries:0};
+ S.target=p.b;S.phase='intro';
+ const ins=(p.practice?'Practice round. This one does not count. ':'')+(dbl?'Double tap. ':'')+'Hands off. Watch '+nm+'. When the acorn drops on it, tap it '+(dbl?'TWO times, fast. Not one, not three.':'ONE time. Not a double tap.')+' Then let go and wait for the next acorn.';
+ await say(ins);
+ while(true){res.tries++;await gate();S.big='';S.cuesTotal=p.n;S.cuesDone=0;let hits=0;
+  for(let k=0;k<p.n;k++){S.phase='wait';S.big='WAIT FOR THE ACORN';S.bigColor='#9ab';
+   await until(()=>!S.held.has(p.b));await sleep(1300+Math.random()*1900);
+   if(S.held.has(p.b)){await until(()=>!S.held.has(p.b));await sleep(500);}
+   const presses=[];const c0=performance.now();S.cue=c0;S.cueEnd=c0+(dbl?1900:1500);S.phase='cue';S.running=1;sfx.pop();S.big=dbl?'TAP TAP!':'TAP!';S.bigColor='#ffd54a';
+   onBtn=(i,d,t)=>{if(i===p.b&&d===1&&t<=S.cueEnd){presses.push(t-c0);if(presses.length===1){sfx.hit();burst(p.b,'#ffd54a');S.hitFlash=t;}}};
+   await until(()=>performance.now()>S.cueEnd);onBtn=null;S.running=0;
+   const ok=dbl?presses.length===2:presses.length===1;if(presses.length)hits++;
+   res.cues.push({t:c0,presses});S.cuesDone=k+1;S.phase='wait';S.big=presses.length?(ok?'GOOD':(presses.length>(dbl?2:1)?'EXTRA TAP':'ONE TAP')):'MISSED';S.bigColor=ok?'#5f5':'#ffb04a';await sleep(500);}
+  if(p.practice&&hits<2&&res.tries<3){S.big='AGAIN';S.bigColor='#ffb04a';await say('Let\'s try that once more. Wait for the acorn to drop, then tap '+nm+' one time.');res.cues=[];continue;}
+  break;}
+ S.target=-1;S.phase='';S.big='';return res;}
+// ---------- HOLD ----------
+async function holdRound(p){const nm=SAY(p.b);const res={mode:'hold',b:p.b,dur:p.dur,practice:!!p.practice,tries:0,early:0,missed:0,flickers:0,reactMs:null,heldMs:null,letGoMs:null};
+ S.target=p.b;S.phase='intro';
+ await say((p.practice?'Practice hold. This one does not count. ':'Hold test. ')+'Hands off first. When the acorn drops on '+nm+', press it and keep holding. A green ring fills up. Do not let go until the screen says LET GO and you hear, let go.');
+ while(res.tries<3){res.tries++;await gate();S.phase='wait';S.big='WAIT FOR THE ACORN';S.bigColor='#9ab';await sleep(700+Math.random()*1000);
+  S.running=1;S.cue=performance.now();S.phase='cue';sfx.pop();S.big='PRESS AND HOLD';S.bigColor='#ffd54a';
+  if(!await until(()=>S.held.has(p.b),6000)){res.missed++;S.running=0;S.phase='wait';S.big='';await say('No press seen. Again.');continue;}
+  const tP=lastEv(p.b,1);res.reactMs=tP-S.cue;S.holdStart=tP;S.holdDur=p.dur;S.phase='hold';S.big='HOLD IT...';S.bigColor='#5f5';burst(p.b,'#5f5');
+  let early=false,upAt=0;
+  while(performance.now()-tP<p.dur*1000){if(!S.held.has(p.b)){if(!upAt)upAt=performance.now();else if(performance.now()-upAt>150){early=true;break;}}else upAt=0;await sleep(1);}
+  if(early){res.early++;S.running=0;S.phase='wait';S.big='TOO SOON';S.bigColor='#f66';await say('Too soon. Keep holding until it says, let go. Again.');continue;}
+  S.letgo=performance.now();S.phase='letgo';S.big='LET GO!';S.bigColor='#fff';sfx.letgo();say('Let go!',false);res.heldMs=S.letgo-tP;
+  const seg=S.ev.filter(e=>e[1]===p.b&&e[0]>tP&&e[0]<=S.letgo);let fl=0;for(let k=0;k<seg.length-1;k++){if(seg[k][2]===0&&seg[k+1][2]===1&&seg[k+1][0]-seg[k][0]<150)fl++;}res.flickers=fl;
+  const ok=await until(()=>!S.held.has(p.b),5000);res.letGoMs=ok?lastEv(p.b,0)-S.letgo:null;
+  S.running=0;S.phase='good';S.big='GOOD';S.bigColor='#5f5';await sleep(800);break;}
+ S.target=-1;S.phase='';S.big='';return res;}
+// ---------- BEAT ----------
+async function rhythmRound(p){const nm=SAY(p.b);const iv=1000/p.r;S.iv=iv;S.target=p.b;S.phase='intro';S.beats=[];S.allBeats=[];
+ await say('Beat test. Tap '+nm+' ONE time on every click. '+p.r+' clicks a second. Not a double tap. One click, one tap. You hear 4 clicks first, then join in, and keep going until the clicks stop.');
+ await gate();S.big='';const a=A();const lead=0.6;const acNow=a.currentTime,pNow=performance.now();const lat=((a.outputLatency||0)+(a.baseLatency||0))*1000;
+ const nC=4,nB=Math.round(p.dur*p.r);const beats=[],all=[];
+ for(let k=0;k<nC+nB;k++){const at=acNow+lead+k*iv/1000;tone(k<nC?1000:1600,0.04,0.45,'square',at);const pt=pNow+(lead*1000+k*iv)+lat;all.push(pt);if(k>=nC)beats.push(pt);}
+ S.allBeats=all;S.beats=beats;S.phase='rhythm';
+ await until(()=>performance.now()>beats[0]-iv/2);S.running=1;S.big='TAP WITH THE CLICKS';S.bigColor='#5f5';
+ await until(()=>performance.now()>beats[beats.length-1]+iv/2);S.running=0;S.phase='';S.big='STOP';S.bigColor='#f66';sfx.stop();await say('Stop.',false);await sleep(300);
+ S.target=-1;S.big='';return {mode:'rhythm',b:p.b,r:p.r,dur:p.dur,beats};}
+// ---------- MASH ----------
+async function mashRound(p){S.target=p.b;S.phase='intro';await say('Mash test. When it says go, mash '+SAY(p.b)+' as fast as you can, until it says stop. Five seconds.');
+ await gate();S.running=1;S.phase='mash';S.mashEnd=performance.now()+p.dur*1000;S.big='MASH IT!';S.bigColor='#f66';
+ await until(()=>performance.now()>S.mashEnd);S.running=0;S.phase='';S.big='STOP';sfx.stop();await say('Stop.',false);await sleep(300);S.target=-1;S.big='';return {mode:'mash',b:p.b,dur:p.dur};}
+// ---------- BREAK ----------
+async function breakRound(){S.phase='break';S.big='BREAK';S.bigColor='#ffd54a';$('brk').style.display='block';$('startName').textContent=LAY.start;
+ await say('Part 1 done. Take a break. When you are ready, click continue, or press '+(LAY.start.replace(/[()+−]/g,'').trim())+' on the controller.');
+ let go=false;$('cont').onclick=()=>{go=true;};await until(()=>!S.held.has(9));await until(()=>go||S.held.has(9));await until(()=>!S.held.has(9));
+ $('brk').style.display='none';S.big='';return {mode:'break'};}
+// ---------- run ----------
+async function main(){A();S.startT=Date.now();S.phase='intro';$('setup').style.display='none';
+ await say('Double tap test. Hold the controller the way you normally play, with both hands. Press only the button that lights up. Every step starts with: hands off, ready, go.');
+ for(let i=0;i<PLAN.length;i++){S.round=i;const p=PLAN[i];let r;
+  if(p.mode==='break')r=await breakRound();else if(p.mode==='single'||p.mode==='double')r=await tapRound(p);else if(p.mode==='hold')r=await holdRound(p);else if(p.mode==='rhythm')r=await rhythmRound(p);else r=await mashRound(p);
+  r.round=i;S.results.push(r);}
+ S.round=PLAN.length;S.phase='end';S.big='DONE!';S.bigColor='#5f5';await say('Done. Your results and charts are below. Save them.');showEnd();}
+// ---------- results ----------
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1];};
+const R0=v=>v==null?null:Math.round(v);
+function metrics(){return S.results.filter(r=>r.mode!=='break').map(r=>{const evs=S.ev.filter(e=>e[3]===r.round);const tgt=evs.filter(e=>e[1]===r.b);
+ const other=evs.filter(e=>e[1]!==r.b&&e[2]===1&&e[4]===1).length;
+ const downs=[],durs=[];let d0=null,run0=0;for(const e of tgt){if(e[2]===1){d0=e[0];run0=e[4];if(e[4])downs.push(e[0]);}else if(d0!=null){if(run0)durs.push(e[0]-d0);d0=null;}}
+ const gaps=downs.slice(1).map((t,k)=>t-downs[k]);
+ const o={n:r.practice?'practice':r.round,what:r.mode+' · '+NAME(r.b)+(r.r?' · '+r.r+'/s':''),b:r.b,mode:r.mode,practice:!!r.practice,otherPresses:other,under80ms:gaps.filter(g=>g<80).length,shortPress:durs.filter(d=>d<35).length,medPressMs:R0(med(durs))};
+ if(r.mode==='single'||r.mode==='double'){const re=r.cues.filter(c=>c.presses.length).map(c=>c.presses[0]);
+  Object.assign(o,{cues:r.cues.length,hit:re.length,missed:r.cues.length-re.length,medReactMs:R0(med(re)),reacts:re.map(R0)});
+  if(r.mode==='single')o.extraTaps=r.cues.reduce((s,c)=>s+Math.max(0,c.presses.length-1),0);
+  else{const dg=r.cues.filter(c=>c.presses.length>=2).map(c=>c.presses[1]-c.presses[0]);Object.assign(o,{doubleOK:r.cues.filter(c=>c.presses.length===2).length,only1:r.cues.filter(c=>c.presses.length===1).length,threePlus:r.cues.filter(c=>c.presses.length>=3).length,medGapMs:R0(med(dg)),slowGaps:dg.filter(g=>g>250).length,gaps:dg.map(R0)});}}
+ if(r.mode==='rhythm'){const iv=1000/r.r;const used=new Set(),offs=[];let missed=0;for(const b of r.beats){let best=-1,bd=1e9;downs.forEach((t,k)=>{const d=Math.abs(t-b);if(!used.has(k)&&d<bd){bd=d;best=k;}});if(best>=0&&bd<=iv/2){used.add(best);offs.push(downs[best]-b);}else missed++;}
+  const mean=gaps.reduce((a,b)=>a+b,0)/(gaps.length||1);const sd=Math.sqrt(gaps.reduce((a,b)=>a+(b-mean)**2,0)/(gaps.length||1));
+  const tapOffs=downs.map(t=>{let m=1e9;r.beats.forEach(b=>{if(Math.abs(t-b)<Math.abs(m))m=t-b;});return Math.round(m);});
+  Object.assign(o,{expected:r.beats.length,taps:downs.length,onBeat:offs.length,missedBeats:missed,extraTaps:downs.length-offs.length,avgOffsetMs:offs.length?Math.round(offs.reduce((a,b)=>a+b,0)/offs.length):null,intervalSpreadMs:Math.round(sd),tapOffs});}
+ if(r.mode==='hold')Object.assign(o,{tries:r.tries,tooSoon:r.early,noPress:r.missed,reactMs:R0(r.reactMs),heldMs:R0(r.heldMs),flickers:r.flickers,letGoReactMs:R0(r.letGoMs)});
+ if(r.mode==='mash')Object.assign(o,{taps:downs.length,perSec:+(downs.length/r.dur).toFixed(1),fastestMs:gaps.length?R0(Math.min(...gaps)):null,gaps:gaps.map(R0)});
+ return o;});}
+const HIDE=new Set(['b','mode','practice','reacts','gaps','tapOffs']);
+function logText(M){const d=new Date(),p2=n=>String(n).padStart(2,'0');const stamp=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+p2(d.getMinutes());
+ const L=['DVIC CHECK-UP LOG — DOUBLE-TAP TEST','Date: '+stamp+' · Controller: '+S.pad+' · printed letters: '+LAY.label+' · '+S.ev.length+' button events · read about '+S.rps+' times a second','Credits: Squirrel Hunter XP (youtube.com/@SquirrelHunterXP) · Claude AI','',
+ '*** NOT MEDICAL ADVICE. This is a game test, not a medical test. Anything here is just a','*** recommendation for setting up controls. It\'s XP, not MD. If something worries you,','*** talk to a real doctor or occupational therapist.','','HOW TO USE: save this file, then copy everything below the line into your own AI agent.','','----- COPY FROM HERE -----','',
+ 'You are "Doc XP", a pretend doctor for video game controllers. It\'s XP, not MD. You are NOT a real','doctor and this is NOT medical advice — say that once, kindly, then just help.','',
+ 'This is a log from the DVIC Double-Tap Test (Disabled Veterans Input Changer). Part 1: an acorn drops on one button and the player taps it','once (single) or twice fast (double). Part 2: one tap on every click of a beat, a 3-second hold until the screen says LET GO, and a 5-second','mash. The player was told to hold the controller normally and press only the lit button. "otherPresses" = presses of buttons not asked for.','',
+ 'Please: 1) how reliable each tap is (missed taps, extra taps, taps under 80 ms apart = possible "chatter" or a worn button); 2) double-tap','speed and how often a double came out as 1 or 3 taps; 3) beat: early/late, steady or not; 4) holds: "flickers" = the button let go for an','instant while held (worn switch or grip), how fast they let go when told; 5) mash speed; 6) recommend DVIC settings ONLY: double-press fix','(bounce filter, default 80 ms), missed-tap fix (press stretch, default 80 ms), double-tap window (default 0.25 s), hold time (default 0.5 s),','palm rejection, hold-to-toggle, turbo. Keep it short, friendly, easy to hear with read-aloud. No tables. Military time.','',
+ 'KEY: medReactMs = acorn drop to press. medPressMs = how long a press stays down. shortPress = presses under 35 ms (some games miss these).','medGapMs = time between the two taps of a double. slowGaps = doubles slower than 250 ms. onBeat = taps that landed on a click.','avgOffsetMs = + late / - early vs the click. intervalSpreadMs = how uneven the tapping was. heldMs = held until LET GO. tooSoon = let go','early (that try was redone). letGoReactMs = LET GO to release. perSec / fastestMs = mash speed.',''];
+ M.forEach(o=>L.push(Object.entries(o).filter(([k])=>!HIDE.has(k)).map(([k,v])=>k+': '+v).join(' | ')));
+ L.push('','----- END OF COPY -----','NOT MEDICAL ADVICE — just a recommendation. Squirrel Hunter XP · Claude AI');return L.join('\n');}
+function csv(){const rows=['ms,button,printed_name,down,round,recording'];S.ev.forEach(e=>rows.push([e[0],e[1],'"'+NAME(e[1])+'"',e[2],e[3],e[4]].join(',')));return rows.join('\n');}
+// save a file: inside a published Claude page use its save button; anywhere else a normal download
+let DLNS;const _dlns=()=>{if(DLNS===undefined)DLNS=(window.claude&&claude.use)?claude.use('downloads').catch(()=>null):Promise.resolve(null);return DLNS;};
+async function dl(name,blob){const say_=t=>{$('ok').textContent=' '+t;};
+ try{const d=await _dlns();if(d){await d.save({filename:name,data:blob});say_('Saved: '+name);return;}}
+ catch(e){if(e&&e.code==='declined'){say_('Not saved (you said no).');return;}}
+ if(window.claude){say_('Saving files is off on this shared link: right-click the charts → "Save image as", and use COPY LOG + PROMPT.');return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();say_('Saved to your Downloads: '+name);}
+function fileStamp(){const d=new Date(),p2=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+p2(d.getMinutes());}
+function showEnd(){const M=metrics();const t=logText(M);window.DT_LOG=t;window.DT_M=M;$('end').style.display='block';$('log').textContent=t;drawCharts(M);
+ $('end').scrollIntoView({behavior:'smooth'});
+ // inside DVIC: keep a copy in DVIC's own Test results folder (history log)
+ if(location.port==='8765'){fetch('/api/save-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:'double-tap',stamp:fileStamp(),log:t,csv:csv(),png:$('charts').toDataURL('image/png')})}).then(r=>r.json()).then(j=>{if(j.ok)$('ok').textContent=' Saved in DVIC\'s Test results folder too.';}).catch(()=>{});}}
+$('cp').onclick=()=>{navigator.clipboard.writeText(window.DT_LOG).then(()=>{$('ok').textContent=' Copied!';},()=>{$('ok').textContent=' Copy blocked: select the log below and press Ctrl+C.';});};
+$('sf').onclick=()=>dl('DVIC Double-Tap Test '+fileStamp()+' - log + AI prompt.txt',new Blob([window.DT_LOG],{type:'text/plain'}));
+$('sr').onclick=()=>dl('DVIC Double-Tap Test '+fileStamp()+' - raw data.csv',new Blob([csv()],{type:'text/csv'}));
+$('spng').onclick=()=>$('charts').toBlob(b=>{dl('DVIC Double-Tap Test '+fileStamp()+' - results.png',b);});
+// ---------- end-of-test charts (no install needed) ----------
+function drawCharts(M){const cv=$('charts');const W=1700,H=2150;cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ const BG='#181b14',PAN='#20251a',TX='#e6e9dc',MU='#9aa38c',GR='#33392c',BL='#338ced',OR='#e76624',GO='#e8b04a',GD='#53c556',BD='#eb6263',PU='#a982e0';
+ c.fillStyle=BG;c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle=GO;c.font='bold 40px Segoe UI';c.fillText('DVIC DOUBLE-TAP TEST — RESULTS',W/2,56);
+ c.fillStyle=TX;c.font='20px Segoe UI';c.fillText(S.pad+' · '+fileStamp()+' · printed letters: '+LAY.label,W/2,90);
+ c.fillStyle=MU;c.font='17px Segoe UI';c.fillText('XP, not MD — not medical advice, just recommendations · grey bands = rough typical range for adults · Credits: Squirrel Hunter XP · Claude AI',W/2,118);
+ const real=M.filter(o=>!o.practice);const sing=real.filter(o=>o.mode==='single'),dbl=real.filter(o=>o.mode==='double'),rhy=real.filter(o=>o.mode==='rhythm'),hol=real.filter(o=>o.mode==='hold'),mash=real.filter(o=>o.mode==='mash');
+ const sum=(a,k)=>a.reduce((s,o)=>s+(o[k]||0),0);
+ const tiles=[[sum(sing,'hit')+' / '+sum(sing,'cues'),'single taps hit',sum(sing,'missed')===0],[sum(dbl,'doubleOK')+' / '+sum(dbl,'cues'),'doubles came out exactly 2',sum(dbl,'doubleOK')===sum(dbl,'cues')],
+  [sum(rhy,'onBeat')+' / '+sum(rhy,'expected'),'beat clicks hit',sum(rhy,'onBeat')>=0.9*sum(rhy,'expected')],[hol.filter(o=>o.heldMs).length+' / '+hol.length,'holds to LET GO · '+sum(hol,'flickers')+' flickers',sum(hol,'flickers')===0],
+  [(mash[0]?mash[0].perSec:'-')+' / s','mash, first button',true],[String(sum(real,'otherPresses')),'wrong buttons pressed',sum(real,'otherPresses')===0]];
+ tiles.forEach((t,i)=>{const x=40+i*272,y=145;c.fillStyle='#262c1e';c.strokeStyle=t[2]?GD:GO;c.lineWidth=3;c.beginPath();c.roundRect(x,y,256,120,12);c.fill();c.stroke();
+  c.fillStyle=t[2]?GD:GO;c.font='bold 34px Segoe UI';c.fillText(t[0],x+128,y+56);c.fillStyle=TX;c.font='17px Segoe UI';c.fillText(t[1],x+128,y+94);});
+ function panel(x,y,w,h,title,sub){c.fillStyle=PAN;c.fillRect(x,y,w,h);c.textAlign='left';c.fillStyle=TX;c.font='bold 22px Segoe UI';c.fillText(title,x,y-34);c.fillStyle=MU;c.font='15px Segoe UI';c.fillText(sub,x,y-12);c.textAlign='center';}
+ function yaxis(x,y,w,h,lo,hi,step,fmt){c.font='13px Segoe UI';c.textAlign='right';for(let v=lo;v<=hi+1e-9;v+=step){const yy=y+h-(v-lo)/(hi-lo)*h;c.strokeStyle=GR;c.lineWidth=1;c.beginPath();c.moveTo(x,yy);c.lineTo(x+w,yy);c.stroke();c.fillStyle=MU;c.fillText(fmt?fmt(v):v,x-6,yy+4);}c.textAlign='center';}
+ const Y=(y,h,lo,hi,v)=>y+h-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*h;
+ function note(x,y,w,t){c.fillStyle=GO;c.font='15px Segoe UI';c.textAlign='left';t.split('\n').forEach((s,i)=>c.fillText(s,x,y+i*20));c.textAlign='center';}
+ // 1 reaction
+ let x=70,y=340,w=760,h=330;panel(x,y,w,h,'1. Reaction: acorn drop to press (single taps)','dots = each tap · bar = middle · ZL/ZR and bumpers in orange');
+ c.fillStyle='#343a2a';c.fillRect(x,Y(y,h,0,600,300),w,Y(y,h,0,600,200)-Y(y,h,0,600,300));yaxis(x,y,w,h,0,600,100);
+ sing.forEach((o,i)=>{const bx=x+20+i*(w-40)/sing.length,bw=(w-40)/sing.length*0.62;const m=o.medReactMs||0;c.fillStyle=o.b<=3?BL:OR;c.fillRect(bx,Y(y,h,0,600,m),bw,y+h-Y(y,h,0,600,m));
+  (o.reacts||[]).forEach((v,k)=>{c.fillStyle='#fff';c.beginPath();c.arc(bx+bw*(0.2+0.6*k/Math.max(1,o.reacts.length-1)),Y(y,h,0,600,v),4,0,7);c.fill();});
+  c.fillStyle=TX;c.font='bold 14px Segoe UI';c.fillText(m?m+' ms':'—',bx+bw/2,Y(y,h,0,600,Math.max(m,...(o.reacts||[0])))-8);c.fillStyle=MU;c.font='13px Segoe UI';c.fillText(LBL(o.b),bx+bw/2,y+h+18);
+  if(o.missed){c.fillStyle=BD;c.fillText(o.missed+' missed',bx+bw/2,y+h+34);}});
+ note(x,y+h+58,w,'Lower = faster. Most people: about 0.2–0.3 s. Buttons the thumb or finger travels to are a bit slower.');
+ // 2 doubles
+ x=900;panel(x,y,w,h,'2. Double taps: time between tap 1 and tap 2','each double = a dot · gold line = DVIC double-tap window 0.25 s · red = 80 ms double-press fix');
+ c.fillStyle='#343a2a';c.fillRect(x,Y(y,h,0,320,250),w,Y(y,h,0,320,80)-Y(y,h,0,320,250));yaxis(x,y,w,h,0,320,40);
+ [[250,GO],[80,BD]].forEach(([v,col])=>{c.strokeStyle=col;c.setLineDash([8,6]);c.lineWidth=2;c.beginPath();c.moveTo(x,Y(y,h,0,320,v));c.lineTo(x+w,Y(y,h,0,320,v));c.stroke();c.setLineDash([]);});
+ dbl.forEach((o,i)=>{const cx=x+w*(i+0.5)/dbl.length;(o.gaps||[]).forEach((g,k)=>{c.fillStyle=PU;c.strokeStyle='#fff';c.beginPath();c.arc(cx-30+k*20,Y(y,h,0,320,g),8,0,7);c.fill();c.stroke();});
+  c.fillStyle=TX;c.font='bold 15px Segoe UI';c.fillText(o.b>=12?'d-pad '+LBL(o.b):LBL(o.b),cx,y+h+18);c.fillStyle=MU;c.font='13px Segoe UI';c.fillText(o.doubleOK+'/'+o.cues+' clean'+(o.medGapMs?' · mid '+o.medGapMs+' ms':''),cx,y+h+36);});
+ note(x,y+h+58,w,'Every dot between the lines = a clean double DVIC will read right.\nUnder the red line = a double press DVIC would filter.');
+ // 3 beat
+ y=820;x=70;w=1560;h=320;panel(x,y,w,h,'3. Beat: early or late on each click','0 = right on the click · below = early · above = late · one line per beat');
+ c.fillStyle='#343a2a';c.fillRect(x,Y(y,h,-200,200,-20),w,Y(y,h,-200,200,-80)-Y(y,h,-200,200,-20));yaxis(x,y,w,h,-200,200,50);
+ c.strokeStyle=TX;c.beginPath();c.moveTo(x,Y(y,h,-200,200,0));c.lineTo(x+w,Y(y,h,-200,200,0));c.stroke();
+ const cols=[BL,GO,OR,GD,PU];const maxN=Math.max(1,...rhy.map(o=>(o.tapOffs||[]).length));
+ rhy.forEach((o,i)=>{const pts=o.tapOffs||[];c.strokeStyle=cols[i%5];c.lineWidth=3;c.beginPath();pts.forEach((v,k)=>{const px=x+10+k*(w-20)/(maxN-1||1),py=Y(y,h,-200,200,v);k?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();
+  pts.forEach((v,k)=>{c.fillStyle=cols[i%5];c.beginPath();c.arc(x+10+k*(w-20)/(maxN-1||1),Y(y,h,-200,200,v),4,0,7);c.fill();});
+  c.textAlign='left';c.fillStyle=cols[i%5];c.font='bold 15px Segoe UI';c.fillText((o.b>=12?'d-pad '+LBL(o.b):LBL(o.b))+' '+o.what.split('·').pop().trim()+': '+o.onBeat+'/'+o.expected+' on a click, avg '+(o.avgOffsetMs>0?'+':'')+o.avgOffsetMs+' ms',x+w-420,y+22+i*22);c.textAlign='center';});
+ note(x,y+h+30,w,'Most people tap 20–80 ms early (grey band). A line that drifts and then jumps from early to late = tapping a hair faster than the click (that jump is where "extra taps" come from, not double presses).');
+ // 4 holds
+ y=1260;x=70;w=760;h=330;panel(x,y,w,h,'4. Holds — press speed and let-go speed','blue = acorn drop to press · orange = LET GO! to release');
+ yaxis(x,y,w,h,0,800,100);
+ hol.forEach((o,i)=>{const bx=x+30+i*(w-60)/hol.length,bw=(w-60)/hol.length*0.36;[[o.reactMs,BL,0],[o.letGoReactMs,OR,1]].forEach(([v,col,k])=>{if(v==null)return;c.fillStyle=col;c.fillRect(bx+k*bw,Y(y,h,0,800,v),bw-4,y+h-Y(y,h,0,800,v));c.fillStyle=TX;c.font='13px Segoe UI';c.fillText(v,bx+k*bw+bw/2,Y(y,h,0,800,v)-6);});
+  c.fillStyle=MU;c.fillText(LBL(o.b),bx+bw,y+h+18);c.fillStyle=o.flickers?BD:GD;c.fillText(o.flickers+' flickers',bx+bw,y+h+36);});
+ note(x,y+h+62,w,'0 flickers = the button stays down while held (no worn switch).');
+ // 5 mash
+ x=900;panel(x,y,w,h,'5. Mash 5 s: time between presses','lower = faster · red line = 80 ms double-press fix');
+ yaxis(x,y,w,h,0,300,50);c.strokeStyle=BD;c.setLineDash([8,6]);c.beginPath();c.moveTo(x,Y(y,h,0,300,80));c.lineTo(x+w,Y(y,h,0,300,80));c.stroke();c.setLineDash([]);
+ const mx=Math.max(2,...mash.map(o=>(o.gaps||[]).length));
+ mash.forEach((o,i)=>{c.strokeStyle=[BL,OR][i%2];c.lineWidth=3;c.beginPath();(o.gaps||[]).forEach((v,k)=>{const px=x+10+k*(w-20)/(mx-1),py=Y(y,h,0,300,v);k?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();
+  c.textAlign='left';c.fillStyle=[BL,OR][i%2];c.font='bold 15px Segoe UI';c.fillText((o.b>=12?'d-pad '+LBL(o.b):LBL(o.b))+': '+o.taps+' taps = '+o.perSec+' / s, fastest '+o.fastestMs+' ms, '+o.shortPress+' presses under 35 ms',x+14,y+22+i*22);c.textAlign='center';});
+ note(x,y+h+30,w,'Most people mash about 6–8 times a second.');
+ // 6 recommendations
+ y=1700;x=70;w=1560;h=400;c.fillStyle='#262c1e';c.strokeStyle=GO;c.lineWidth=3;c.beginPath();c.roundRect(x,y,w,h,14);c.fill();c.stroke();
+ c.textAlign='left';c.fillStyle=GO;c.font='bold 24px Segoe UI';c.fillText('RECOMMENDED DVIC SETTINGS (XP, not MD — just recommendations)',x+24,y+42);
+ const allG=real.flatMap(o=>[...(o.gaps||[])]);const minGap=allG.length?Math.min(...allG):null;const chat=sum(real,'under80ms');const maxD=Math.max(0,...dbl.flatMap(o=>o.gaps||[]));
+ const sp=sum(real,'shortPress');const fl=sum(hol,'flickers');const oth=sum(real,'otherPresses');
+ const recs=[[chat===0?GD:GO,chat===0?'Double-press fix (bounce filter) 80 ms: safe. No presses under 80 ms apart'+(minGap?' (fastest real gap '+minGap+' ms).':'.'):'Double-press fix (bounce filter): ON at 80 ms. '+chat+' presses came under 80 ms apart = possible chatter / worn button.'],
+  [maxD<=250?GD:GO,maxD<=250?'Double-tap window 0.25 s: fits (your slowest double '+maxD+' ms). Hold time 0.5 s: fits.':'Double-tap window: raise to '+(Math.ceil(maxD/50)*50+50)+' ms (your slowest double was '+maxD+' ms).'],
+  [sp?GO:GD,sp?'Missed-tap fix (press stretch) 80 ms: turn ON. '+sp+' presses were under 35 ms long (some games miss those).':'Missed-tap fix (press stretch): optional. No presses under 35 ms.'],
+  [fl?BD:GD,fl?'Worn button warning: '+fl+' flickers while holding. Turn on the double-press fix for that button; check the controller.':'No worn buttons: 0 flickers while holding.'],
+  [oth?GO:GD,oth?'Palm rejection: consider it. '+oth+' presses of buttons that weren\'t asked for.':'Palm rejection: not needed. 0 wrong buttons pressed.'],
+  [BL,'Turbo / hold-to-toggle: optional. Turbo if a game wants faster mashing than is comfortable; hold-to-toggle if long holds get tiring.']];
+ recs.forEach((r,i)=>{const yy=y+92+i*50;c.fillStyle=r[0];c.beginPath();c.arc(x+38,yy-6,11,0,7);c.fill();c.fillStyle=TX;c.font='19px Segoe UI';c.fillText(r[1],x+62,yy);});
+ c.textAlign='center';}
+// ---------- drawing: controller, Hazelnut, acorn, rings (fits the screen, nothing cut off) ----------
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;
+function size(){W=Math.max(640,Math.min(innerWidth-40,(innerHeight-250)/0.72,1700));H=Math.round(W*0.72);cv.width=W;cv.height=H;}size();addEventListener('resize',size);
+const TOP=100; // room above the shoulder buttons so rings and the acorn never leave the picture
+function geo(i){const s=W/1000;const fc={x:720,y:300+TOP},dc={x:280,y:300+TOP},st=58;
+ const m={0:{x:fc.x,y:fc.y+st,r:30},1:{x:fc.x+st,y:fc.y,r:30},2:{x:fc.x-st,y:fc.y,r:30},3:{x:fc.x,y:fc.y-st,r:30},
+ 12:{x:dc.x,y:dc.y-st,r:24,sq:1},13:{x:dc.x,y:dc.y+st,r:24,sq:1},14:{x:dc.x-st,y:dc.y,r:24,sq:1},15:{x:dc.x+st,y:dc.y,r:24,sq:1},
+ 8:{x:430,y:250+TOP,r:18},9:{x:570,y:250+TOP,r:18},16:{x:500,y:315+TOP,r:22},
+ 6:{x:230,y:60+TOP,w:130,h:44,rc:1},7:{x:770,y:60+TOP,w:130,h:44,rc:1},4:{x:230,y:122+TOP,w:140,h:38,rc:1},5:{x:770,y:122+TOP,w:140,h:38,rc:1}}[i];
+ if(!m)return null;return {x:m.x*s,y:m.y*s,r:(m.r||0)*s,w:(m.w||0)*s,h:(m.h||0)*s,sq:m.sq,rc:m.rc};}
+const BTNS=[0,1,2,3,4,5,6,7,8,9,12,13,14,15,16];
+function shape(g){cx.beginPath();if(g.rc)cx.roundRect(g.x-g.w/2,g.y-g.h/2,g.w,g.h,10*W/1000);else if(g.sq)cx.roundRect(g.x-g.r,g.y-g.r,g.r*2,g.r*2,5*W/1000);else cx.arc(g.x,g.y,g.r,0,7);}
+function ring(g,pad,f,col,lw){cx.save();cx.beginPath();let per;
+ if(g.rc||g.sq){const w=(g.rc?g.w:g.r*2)+pad*2,h=(g.rc?g.h:g.r*2)+pad*2,r=Math.min(h/2,14*W/1000+pad);
+  cx.moveTo(g.x,g.y-h/2);cx.lineTo(g.x+w/2-r,g.y-h/2);cx.arcTo(g.x+w/2,g.y-h/2,g.x+w/2,g.y+h/2,r);cx.arcTo(g.x+w/2,g.y+h/2,g.x-w/2,g.y+h/2,r);
+  cx.arcTo(g.x-w/2,g.y+h/2,g.x-w/2,g.y-h/2,r);cx.arcTo(g.x-w/2,g.y-h/2,g.x+w/2,g.y-h/2,r);cx.lineTo(g.x,g.y-h/2);per=2*(w+h)-8*r+2*Math.PI*r;}
+ else{const R=g.r+pad;cx.arc(g.x,g.y,R,-Math.PI/2,-Math.PI/2+TAU);per=TAU*R;}
+ cx.strokeStyle=col;cx.lineWidth=lw;if(f<1)cx.setLineDash([Math.max(0.01,per*f),per*2]);cx.stroke();cx.restore();}
+const ringR=g=>(g.rc?Math.max(g.w,g.h)/2*0.62:g.r)+18*W/1000;
+function acorn(x,y,sz,rot){cx.save();cx.translate(x,y);cx.rotate(rot||0);
+ const bg=cx.createRadialGradient(-sz*0.2,0,sz*0.1,0,sz*0.2,sz*0.8);bg.addColorStop(0,'#d08a48');bg.addColorStop(1,'#7a4419');
+ cx.fillStyle=bg;cx.strokeStyle='#2a1a0c';cx.lineWidth=sz*0.07;cx.beginPath();cx.ellipse(0,sz*0.22,sz*0.5,sz*0.62,0,0,7);cx.fill();cx.stroke();
+ cx.fillStyle='rgba(255,255,255,.25)';cx.beginPath();cx.ellipse(-sz*0.18,sz*0.08,sz*0.1,sz*0.25,0.2,0,7);cx.fill();
+ const cg=cx.createLinearGradient(0,-sz*0.6,0,-sz*0.05);cg.addColorStop(0,'#6e4a24');cg.addColorStop(1,'#4a2e12');cx.fillStyle=cg;
+ cx.beginPath();cx.ellipse(0,-sz*0.22,sz*0.66,sz*0.32,0,0,7);cx.fill();cx.stroke();
+ cx.strokeStyle='rgba(30,18,8,.6)';cx.lineWidth=sz*0.04;for(let k=-2;k<=2;k++){cx.beginPath();cx.moveTo(k*sz*0.2-sz*0.08,-sz*0.4);cx.lineTo(k*sz*0.2+sz*0.08,-sz*0.06);cx.stroke();}
+ cx.fillStyle='#4a2e12';cx.fillRect(-sz*0.06,-sz*0.82,sz*0.12,sz*0.34);cx.restore();}
+// Hazelnut (official squirrel art, red with ear tufts), sits on top and drops the acorns
+const TAU=Math.PI*2;function ell(x,cx_,cy,rx,ry,rot=0){x.beginPath();x.ellipse(cx_,cy,Math.max(rx,1e-4),Math.max(ry,1e-4),rot,0,TAU);}
+function rg(x,x0,y0,r0,x1,y1,r1,st){const g=x.createRadialGradient(x0,y0,r0,x1,y1,r1);st.forEach(([o,c])=>g.addColorStop(o,c));return g;}
+function lg(x,x0,y0,x1,y1,st){const g=x.createLinearGradient(x0,y0,x1,y1);st.forEach(([o,c])=>g.addColorStop(o,c));return g;}
+const OUT='#272b30';
+const RED={l:'#eda56e',m:'#c4693a',d:'#80401e',foot:'#a8582c',paw:'#e8ac7c',tail:['#f0a062','#c4622e','#80391a'],edge:'rgba(255,225,190,.45)',ear:['#c8642e','#80391a'],ck:'255,200,160',belly:['#fff8ee','#eedcc0'],tuft:1};
+function paintTail(x,P,k){x.save();x.scale(k,k);x.lineJoin='round';x.lineWidth=0.075;x.strokeStyle=OUT;x.beginPath();x.moveTo(0.16,0.62);x.bezierCurveTo(1.2,0.78,1.32,-0.38,0.84,-1.0);x.bezierCurveTo(0.56,-1.28,0.16,-1.0,0.42,-0.64);x.bezierCurveTo(0.7,-0.22,0.62,0.2,0.1,0.27);x.closePath();
+ x.fillStyle=rg(x,0.55,-0.4,0.05,0.6,-0.1,0.95,[[0,P.tail[0]],[0.5,P.tail[1]],[1,P.tail[2]]]);x.fill();x.stroke();x.restore();}
+function paintFront(x,P,eye){x.lineJoin='round';x.lineCap='round';x.lineWidth=0.075;x.strokeStyle=OUT;const fat=0.92;
+ ell(x,0,0.34,0.49*fat,0.57);x.fillStyle=rg(x,-0.2,0.02,0.04,0,0.36,0.72,[[0,P.l],[0.5,P.m],[1,P.d]]);x.fill();x.stroke();
+ ell(x,0,0.45,0.31*fat,0.39);x.fillStyle=rg(x,-0.07,0.3,0.02,0,0.45,0.42,[[0,P.belly[0]],[1,P.belly[1]]]);x.fill();
+ for(const sx of[-1,1]){ell(x,sx*0.23*fat,0.9,0.17,0.09);x.fillStyle=P.foot;x.fill();x.stroke();ell(x,sx*0.13,0.2,0.085,0.07,sx*0.4);x.fillStyle=P.paw;x.fill();x.stroke();}
+ for(const sx of[-1,1]){x.beginPath();x.moveTo(sx*0.14,-0.62);x.quadraticCurveTo(sx*0.3,-1.08,sx*0.42,-0.55);x.closePath();x.fillStyle=lg(x,0,-1,0,-0.55,[[0,P.ear[0]],[1,P.ear[1]]]);x.fill();x.stroke();
+  if(P.tuft){x.beginPath();x.moveTo(sx*0.26,-0.98);x.lineTo(sx*0.3,-1.16);x.lineTo(sx*0.34,-0.97);x.closePath();x.fillStyle=P.ear[1];x.fill();}
+  x.beginPath();x.moveTo(sx*0.2,-0.64);x.quadraticCurveTo(sx*0.3,-0.92,sx*0.36,-0.6);x.closePath();x.fillStyle='#e7ae8c';x.fill();}
+ ell(x,0,-0.33,0.43,0.41);x.fillStyle=rg(x,-0.16,-0.52,0.04,0,-0.33,0.52,[[0,P.l],[0.55,P.m],[1,P.d]]);x.fill();x.stroke();
+ for(const sx of[-1,1]){ell(x,sx*0.24,-0.2,0.15,0.12);x.fillStyle=rg(x,sx*0.24,-0.22,0.01,sx*0.24,-0.2,0.15,[[0,'rgba('+P.ck+',.95)'],[0.75,'rgba('+P.ck+',.8)'],[1,'rgba('+P.ck+',0)']]);x.fill();}
+ ell(x,0,-0.17,0.17,0.12);x.fillStyle=rg(x,-0.03,-0.2,0.01,0,-0.17,0.17,[[0,'#fffaf0'],[1,'#d9cdb4']]);x.fill();
+ x.fillStyle='#15100c';x.strokeStyle='#15100c';
+ if(eye==='happy'){x.lineWidth=0.055;for(const sx of[-1,1]){x.beginPath();x.moveTo(sx*0.23,-0.35);x.quadraticCurveTo(sx*0.155,-0.47,sx*0.08,-0.35);x.stroke();}}
+ else if(eye==='blink'){x.lineWidth=0.05;for(const sx of[-1,1]){x.beginPath();x.moveTo(sx*0.22,-0.37);x.quadraticCurveTo(sx*0.155,-0.33,sx*0.09,-0.37);x.stroke();}}
+ else for(const sx of[-1,1]){ell(x,sx*0.155,-0.38,0.088,0.104);x.fillStyle='#15100c';x.fill();ell(x,sx*0.155+0.03,-0.42,0.034,0.034);x.fillStyle='#fff';x.fill();}
+ ell(x,0,-0.25,0.062,0.044);x.fillStyle='#3a2219';x.fill();
+ x.strokeStyle='#3a2219';x.lineWidth=0.032;x.beginPath();x.moveTo(-0.07,-0.185);x.quadraticCurveTo(-0.035,-0.15,0,-0.18);x.quadraticCurveTo(0.035,-0.15,0.07,-0.185);x.stroke();
+ x.fillStyle='#fff';x.fillRect(-0.034,-0.172,0.068,0.058);}
+function hazelnut(n){const s=W/1000;const x0=500*s,y0=(TOP-30)*s+Math.sin(n/400)*3*s,sz=46*s;cx.save();cx.translate(x0,y0);cx.scale(sz,sz);
+ const wag=Math.sin(n/300)*0.08;cx.save();cx.translate(0.15,0.1);cx.rotate(wag);paintTail(cx,RED,1);cx.restore();
+ const eye=(S.phase==='cue'||S.phase==='letgo'||S.phase==='good')?'happy':((n%3200)<140?'blink':'open');paintFront(cx,RED,eye);cx.restore();
+ cx.fillStyle='#cfe';cx.font='bold '+Math.round(13*s)+'px Segoe UI';cx.textAlign='center';cx.fillText('Hazelnut',x0,y0+sz*1.25);}
+function draw(){const n=performance.now();cx.clearRect(0,0,W,H);const s=W/1000;
+ // controller body with grips
+ const bodyY=TOP+175;const grd=cx.createLinearGradient(0,bodyY*s,0,(bodyY+380)*s);grd.addColorStop(0,'#26322a');grd.addColorStop(1,'#182019');
+ cx.fillStyle=grd;cx.strokeStyle='#5a6a4a';cx.lineWidth=3;
+ for(const gx of[190,810]){cx.beginPath();cx.ellipse(gx*s,(bodyY+250)*s,88*s,100*s,gx<500?0.25:-0.25,0,7);cx.fill();cx.stroke();}
+ cx.beginPath();cx.roundRect(100*s,bodyY*s,800*s,300*s,120*s);cx.fill();cx.stroke();
+ [[380,TOP+410],[620,TOP+410]].forEach(([x,y])=>{cx.fillStyle='#121812';cx.beginPath();cx.arc(x*s,y*s,52*s,0,7);cx.fill();cx.stroke();cx.fillStyle='#2a342a';cx.beginPath();cx.arc(x*s,y*s,32*s,0,7);cx.fill();});
+ hazelnut(n);
+ for(const i of BTNS){const g=geo(i);const isT=i===S.target;let fill='#2c3a2c';
+  if(S.held.has(i))fill='#4aa3ff';
+  if(isT){if(S.phase==='cue'&&!S.held.has(i))fill=(Math.floor((n-S.cue)/140)%2)?'#ffd54a':'#fff3a0';
+   if(S.phase==='letgo')fill=(Math.floor((n-S.letgo)/120)%2)?'#ffffff':'#5f5';
+   if(S.phase==='rhythm'){for(const b of S.allBeats){if(n>=b-10&&n<b+90)fill=S.held.has(i)?'#4aa3ff':'#5f5';}}}
+  // glow on the target
+  if(isT&&S.phase!=='intro'){cx.save();cx.shadowColor=S.phase==='mash'?'#f66':'#ffd54a';cx.shadowBlur=(18+8*Math.sin(n/160))*s;shape(g);cx.fillStyle=fill;cx.fill();cx.restore();}
+  shape(g);cx.fillStyle=fill;cx.fill();cx.lineWidth=isT?6:2;cx.strokeStyle=isT?(S.phase==='mash'?'#f66':'#fff'):'#7a8a6a';if(isT&&S.phase==='wait')cx.setLineDash([10,8]);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=(fill==='#2c3a2c')?'#dfe':'#031';cx.font='bold '+Math.round((g.rc?g.h*0.55:g.r*0.95))+'px Segoe UI';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(LBL(i),g.x,g.y+1);cx.textBaseline='alphabetic';
+  if(isT&&(S.phase==='hold'||S.phase==='letgo')){const f=Math.min(1,(n-S.holdStart)/(S.holdDur*1000));ring(g,16*s,1,'rgba(95,255,95,.25)',10*s);ring(g,16*s,f,'#5f5',10*s);}
+  if(isT&&S.phase==='mash'){const f=Math.max(0,(S.mashEnd-n)/5000);ring(g,16*s,f,'#f66',10*s);}
+  if(isT&&(S.phase==='cue'||S.phase==='hold')){ // the acorn falls from Hazelnut onto the button, spins, bounces, sits beside it
+   const sz=40*s;const D={0:[0,1],1:[1,0],2:[-1,0],3:[0,-1],12:[0,-1],13:[0,1],14:[-1,0],15:[1,0],6:[-1,0],7:[1,0],4:[-1,0],5:[1,0],8:[0,-1],9:[0,-1],16:[0,1]}[i];
+   const ext=(g.rc?(D[0]?g.w/2:g.h/2):g.r)+22*s+sz*0.9;const tx=g.x+D[0]*ext,ty=g.y+D[1]*ext;
+   const t=Math.min(1,(n-S.cue)/200);const sx=500*s,sy=(TOP-20)*s;const e=t<1?t*t:1;const bounce=t<1?0:Math.max(0,Math.sin(Math.min(1,(n-S.cue-200)/220)*Math.PI))*10*s;
+   acorn(sx+(tx-sx)*e,sy+(ty-sy)*e-bounce,sz,(1-t)*6);
+   if(S.phase==='cue'){const q=((n-S.cue)%600)/600;ring(g,(8+q*22)*s,1,'rgba(255,213,74,'+(1-q)+')',4*s);}}}
+ // sparks
+ S.fx=S.fx.filter(p=>p.life>0);for(const p of S.fx){p.x+=p.vx*s;p.y+=p.vy*s;p.vy+=0.25;p.life-=0.03;cx.globalAlpha=Math.max(0,p.life);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,4*s,0,7);cx.fill();}cx.globalAlpha=1;
+ // count-in, shown in the open space under the controller
+ if(S.phase==='rhythm'&&S.allBeats.length&&n<S.beats[0]-S.iv/2){let c=0;for(const b of S.allBeats)if(n>=b)c++;cx.fillStyle='#ffd54a';cx.font='bold '+Math.round(46*s)+'px Segoe UI';cx.textAlign='center';cx.fillText(c?'count-in '+c+' of 4':'listen...',500*s,(TOP+605)*s);}
+ if(S.cuesTotal&&(S.phase==='wait'||S.phase==='cue')){cx.fillStyle='#9ab';cx.font=Math.round(20*s)+'px Segoe UI';cx.textAlign='center';cx.fillText('acorn '+Math.min(S.cuesTotal,S.cuesDone+(S.phase==='cue'?1:0))+' of '+S.cuesTotal,500*s,(TOP+605)*s);}
+ $('big').textContent=S.big;$('big').style.color=S.bigColor;$('msg').textContent=S.msg;
+ const real=PLAN.length;$('st').textContent=(S.round>=0?'step '+Math.min(real,S.round+1)+' of '+real+' · ':'')+'reading '+S.rps+' times/s · '+(S.running?'RECORDING':'standing by');
+ requestAnimationFrame(draw);}
+requestAnimationFrame(draw);
+// ---------- setup screen ----------
+function drawLay(){$('lay').innerHTML=Object.entries(LAYOUTS).map(([k,v])=>'<span class="choice'+(LAY===v?' sel':'')+'" data-k="'+k+'">'+v.label+'</span>').join('');
+ document.querySelectorAll('.choice').forEach(el=>el.onclick=()=>{LAY=LAYOUTS[el.dataset.k];localStorage.setItem('dvic_layout',el.dataset.k);drawLay();});}
+drawLay();
+$('go').onclick=()=>{main();};
+window.DT_API={S,PLAN,main,metrics,logText,csv,drawCharts,showEnd};
+</script></body></html>

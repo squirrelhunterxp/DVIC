@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>DVIC Chase the Squirrel — Squirrel Hunter XP</title>
+<meta name="claude:search" content="A controller stick check-up game: a grey squirrel (you) chases a red squirrel around a ring with the left and right joysticks, putting dot on dot. Holds, straight lines and quick reactions follow, then charts, a log and an AI prompt. Two dark green round arenas side by side.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#141a14;--pan:#1f281f;--tx:#e8e8d8;--mute:#9aa38c;--gold:#ffd54a;--good:#5fd35f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Arial,sans-serif;text-align:center;overflow-x:hidden}
+#hdr{font-size:22px;color:var(--gold);margin-top:6px;font-weight:700}
+#pad{font-size:15px;color:#8fb8ff;min-height:20px}
+#big{font-size:58px;font-weight:900;height:72px;line-height:72px}
+#msg{font-size:22px;min-height:58px;max-width:1600px;margin:0 auto;color:#cfe;padding:0 20px}
+#st{font-size:16px;color:#9a9}
+.credit{font-size:14px;color:#786;margin:6px}
+button{font-size:22px;padding:12px 26px;margin:6px;border-radius:12px;border:0;font-weight:800;cursor:pointer}
+.panel{max-width:1150px;margin:14px auto;background:var(--pan);border:2px solid var(--gold);border-radius:14px;padding:18px 24px;text-align:left;font-size:19px}
+.panel h2{color:var(--gold);margin:0 0 10px}
+.choice{display:inline-block;margin:6px 8px 6px 0;padding:12px 18px;border-radius:12px;background:#2c3a2c;border:3px solid #3e4e3e;cursor:pointer;font-weight:700}
+.choice.sel{border-color:var(--gold);background:#3b4a24}
+#end{display:none;max-width:1700px;margin:10px auto;text-align:left}
+#log{white-space:pre-wrap;font-size:13px;max-height:380px;overflow:auto;background:#0b0f0b;padding:10px;border-radius:8px}
+#charts{width:100%;border-radius:10px}
+.ok{color:var(--good);font-weight:700}
+</style></head><body>
+<div id="hdr">DVIC CHASE THE SQUIRREL — Chestnut chases Hazelnut</div>
+<div id="pad">Move a stick or press a button so this page can see your controller</div>
+<div id="big"></div>
+<div id="msg"></div>
+
+<div id="setup" class="panel">
+ <h2>Before we start (1 minute)</h2>
+ <div><b>1. What are you testing with?</b></div>
+ <div id="kind"></div>
+ <div style="margin-top:12px"><b>2. Which letters are printed on the bottom face button?</b> (used for "press ... to continue")</div>
+ <div id="lay"></div>
+ <div style="margin-top:12px"><b>3. Sit centered:</b> put your head in the middle of the screen, so both sides are equally easy to see. Full screen helps (button below).</div>
+ <div style="margin-top:12px"><b>4. How it works:</b> you are <b style="color:#c9ced4">Chestnut</b> (grey squirrel, <b style="color:#ff2fd6">pink dot</b>). <b style="color:#f0a062">Hazelnut</b> (red squirrel, <b style="color:#ffea00">yellow dot</b>) runs around the dashed ring. Put your dot on Hazelnut's dot and keep it there: <b>dot on dot</b>. Practice first (doesn't count). Part 1: chase rounds. Break. Part 2: holds, straight lines, quick reaction. About 20 minutes in all.</div>
+ <div style="margin-top:8px;color:var(--mute)">Doesn't matter: how hard you grip, what you got wrong in practice. Sound on: a voice tells you each step once, and it is also written here.</div>
+ <div style="margin-top:8px;color:var(--mute)">Not medical advice, just a game test. It's XP, not MD.</div>
+ <div style="text-align:center;margin-top:14px"><button id="fs" style="background:#8bf">FULL SCREEN</button><button id="go" style="background:#5c5;color:#031">START THE TEST</button></div>
+</div>
+<div id="brk" class="panel" style="display:none;text-align:center">
+ <h2>Part 1 done — take a break</h2>
+ <div>Rest your hands as long as you like. Nothing is recording.</div>
+ <div style="margin-top:8px">When you're ready: click <b>CONTINUE</b>, or press <b id="startName">start (+)</b> on the controller.</div>
+ <button id="cont" style="background:#5c5;color:#031;margin-top:12px">CONTINUE TO PART 2</button>
+</div>
+
+<canvas id="cv"></canvas>
+<div id="st"></div>
+<div class="credit">Credits: Squirrel Hunter XP · Claude AI · XP, not MD · Not medical advice, just a recommendation</div>
+
+<div id="end">
+ <div class="panel" style="max-width:1700px">
+  <h2>YOUR RESULTS</h2>
+  <div>Save the charts, then save the log and give it to your own AI agent. It acts as "Doc XP". NOT MEDICAL ADVICE — just a recommendation.</div>
+  <div style="margin:8px 0">
+   <button id="spng" style="background:#fc5">SAVE CHARTS (picture)</button>
+   <button id="sf" style="background:#fc5">SAVE LOG + AI PROMPT</button>
+   <button id="cp" style="background:#8bf">COPY LOG + PROMPT</button>
+   <button id="sr" style="background:#ccc">SAVE RAW DATA (CSV)</button>
+   <span id="ok" class="ok"></span>
+  </div>
+ </div>
+ <canvas id="charts"></canvas>
+ <div class="panel" style="max-width:1700px"><pre id="log"></pre></div>
+</div>
+
+<script>
+"use strict";
+// ======================================================================
+//  DVIC Chase the Squirrel — standalone web page (Chrome/Edge, no install)
+//  Reads the sticks at full speed with the browser's own controller reader.
+//  Credits: Squirrel Hunter XP · Claude AI
+// ======================================================================
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const LAYOUTS={nin:{label:'B on the bottom (8BitDo / Nintendo style)',start:'start (+)'},xbox:{label:'A on the bottom (Xbox style)',start:'menu'},ps:{label:'✕ on the bottom (PlayStation)',start:'options'}};
+let LAY=LAYOUTS[localStorage.getItem('dvic_layout')||'nin']||LAYOUTS.nin;
+const KINDS={regular:'Regular controller (one piece, both sticks on it)',two:'Two-handed (two separate joysticks, e.g. Xbox Adaptive)'};
+let KIND=localStorage.getItem('dvic_kind')||'regular';
+// ---------- plan ----------
+const SP={slow:8,medium:4,fast:2};   // seconds per lap
+const CH=(who,speed,dir,extra)=>Object.assign({mode:'chase',who,speed,dir,laps:2},extra||{});
+const PART1=[CH('L','slow',1,{practice:1,laps:1}),
+ CH('L','slow',1),CH('L','slow',-1),CH('R','slow',1),CH('R','slow',-1),
+ CH('L','medium',1),CH('L','medium',1,{dot:1}),CH('L','medium',-1),CH('R','medium',1),CH('R','medium',-1),CH('R','medium',-1,{dot:1}),
+ CH('L','fast',1),CH('L','fast',-1),CH('R','fast',1),CH('R','fast',-1),
+ CH('B','slow',1),CH('B','slow',-1),CH('B','medium',1),CH('B','medium',1,{dot:1}),CH('B','medium',-1),CH('B','fast',1),CH('B','fast',-1),
+ CH('O','medium',1),CH('O','medium',-1),
+ CH('L','slow',1,{fatigue:1})];
+const DIRS8=[[0,'up'],[45,'up-right'],[90,'right'],[135,'down-right'],[180,'down'],[225,'down-left'],[270,'left'],[315,'up-left']];
+function holdBlock(who){const spots=DIRS8.map(([a,n])=>({a,n,push:0.5})).concat([0,90,180,270].map(a=>({a,n:DIRS8.find(d=>d[0]===a)[1],push:1.0})));return {mode:'holds',who,spots};}
+function lineBlock(who){return {mode:'lines',who,spots:DIRS8.map(([a,n])=>({a,n}))};}
+function reactBlock(who){const sp=[];const angs=[30,200,120,290,330,80,250,160];for(const a of angs)sp.push({a});return {mode:'react',who,spots:sp};}
+const PART2=[holdBlock('L'),holdBlock('R'),lineBlock('L'),lineBlock('R'),reactBlock('L'),reactBlock('R')];
+const PLAN=PART1.concat([{mode:'break'}],PART2);
+// ---------- state ----------
+const S={round:-1,phase:'setup',msg:'',big:'',bigColor:'#fff',pad:'',reads:0,rps:0,speaking:false,mute:false,
+ L:{x:0,y:0},R:{x:0,y:0},btn:new Set(),samples:[],results:[],flicks:[],
+ hz:{L:null,R:null},ringFill:0,ringDir:1,dot:false,active:{L:false,R:false},show:{L:false,R:false},target:{L:null,R:null},line:{L:null,R:null},recording:0,
+ hdg:{L:0,R:0},prevPos:{L:{x:0,y:0},R:{x:0,y:0}},stride:{L:0,R:0},hzStride:{L:0,R:0},fx:[]};
+window.CS=S;
+// ---------- read the controller at full speed (~250/s), store 125/s ----------
+let lastStore=0;const DEAD=0.0;
+function read(){const pads=navigator.getGamepads?navigator.getGamepads():[];let p=null;for(const g of pads){if(g&&g.connected!==false){p=g;break;}}
+ if(!p)return;S.reads++;if(S.pad!==p.id){S.pad=p.id;$('pad').textContent='Controller: '+p.id;}
+ const a=p.axes;S.L.x=a[0]||0;S.L.y=a[1]||0;S.R.x=a[2]||0;S.R.y=a[3]||0;
+ S.btn.clear();p.buttons.forEach((b,i)=>{if(b.pressed||b.value>0.5)S.btn.add(i);});
+ const t=performance.now();if(t-lastStore>=8){lastStore=t;S.samples.push([+t.toFixed(1),+S.L.x.toFixed(4),+S.L.y.toFixed(4),+S.R.x.toFixed(4),+S.R.y.toFixed(4),S.round,S.recording,
+  S.hz.L?+S.hz.L.x.toFixed(3):'',S.hz.L?+S.hz.L.y.toFixed(3):'',S.hz.R?+S.hz.R.x.toFixed(3):'',S.hz.R?+S.hz.R.y.toFixed(3):'']);}}
+setInterval(read,2);setInterval(()=>{S.rps=S.reads;S.reads=0;},1000);
+const mag=v=>Math.hypot(v.x,v.y);
+// ---------- sound + voice (calm female voice) ----------
+let ac=null;function A(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac;}
+function tone(f,d,v,type,at,f2){if(S.mute)return;const a=A(),o=a.createOscillator(),g=a.createGain();const t0=at==null?a.currentTime:at;o.type=type||'sine';o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+d);g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+d);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+d+0.02);}
+const sfx={ready:()=>tone(660,0.12,0.25),go:()=>tone(990,0.2,0.3),done:()=>{tone(784,0.12,0.25);tone(1046,0.2,0.25,'sine',A().currentTime+0.12);},pop:()=>tone(520,0.09,0.35,'triangle',null,980),stop:()=>tone(330,0.3,0.3,'square')};
+let voice=null;function pickV(){const vs=speechSynthesis.getVoices();voice=vs.find(v=>v.name==='Google US English')||vs.find(v=>/Zira|Aria|Jenny|female/i.test(v.name))||vs.find(v=>v.lang==='en-US')||null;}
+pickV();speechSynthesis.onvoiceschanged=pickV;
+function say(t,show=true){if(show)S.msg=t;return new Promise(res=>{if(S.mute){res();return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=0.97;
+ S.speaking=true;let done=false;const fin=()=>{if(!done){done=true;S.speaking=false;res();}};u.onend=fin;u.onerror=fin;setTimeout(fin,1500+t.length*95);speechSynthesis.speak(u);});}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,timeout){const t0=performance.now();while(!fn()){if(timeout&&performance.now()-t0>timeout)return false;await sleep(4);}return true;}
+const SIDE={L:'left',R:'right'};
+// ---------- THUMB CHECK: flick both sticks out to the edge (proves both thumbs are on) ----------
+async function thumbCheck(){S.phase='thumbs';S.big='FLICK BOTH STICKS';S.bigColor='#ffd54a';S.msg='Flick both sticks out to the edge, any direction.';
+ const t0=performance.now();let seen={L:null,R:null},nag=0;
+ say('Flick both sticks out to the edge.',false);
+ while(!(seen.L&&seen.R)){for(const k of['L','R']){const v=S[k];if(!seen[k]&&mag(v)>0.85)seen[k]={a:Math.atan2(v.y,v.x),m:mag(v),t:performance.now()};
+   if(seen[k]&&mag(S[k])>seen[k].m){seen[k].m=mag(S[k]);seen[k].a=Math.atan2(S[k].y,S[k].x);}}
+  const el=performance.now()-t0;if(el>4000&&(seen.L||seen.R)&&nag<1){nag=1;const miss=seen.L?'RIGHT':'LEFT';S.msg='Put your thumb back on the '+miss+' stick.';await say('Put your thumb back on the '+miss.toLowerCase()+' stick.');}
+  else if(el>10000&&nag<2&&!seen.L&&!seen.R){nag=2;await say('Flick both sticks out to the edge, any direction.');}
+  await sleep(4);}
+ // keep watching 250 ms for the peak of the flick
+ const end=performance.now()+250;while(performance.now()<end){for(const k of['L','R']){if(mag(S[k])>seen[k].m){seen[k].m=mag(S[k]);seen[k].a=Math.atan2(S[k].y,S[k].x);}}await sleep(4);}
+ S.flicks.push({round:S.round,L:{deg:deg(seen.L.a),peak:+seen.L.m.toFixed(2)},R:{deg:deg(seen.R.a),peak:+seen.R.m.toFixed(2)}});
+ S.big='';}
+const deg=a=>Math.round(((a*180/Math.PI)+90+360)%360); // 0 = up, 90 = right (compass)
+const compass=d=>['up','up-right','right','down-right','down','down-left','left','up-left'][Math.round(d/45)%8];
+// ---------- LET GO TO THE MIDDLE ----------
+async function centerBoth(){S.phase='center';S.big='LET GO TO THE MIDDLE';S.bigColor='#9ab';S.msg='Let both sticks go back to the middle.';let since=0,t0=performance.now(),nag=false;
+ while(true){const ok=mag(S.L)<0.2&&mag(S.R)<0.2;if(ok){if(!since)since=performance.now();if(performance.now()-since>400)break;}else since=0;
+  if(!nag&&performance.now()-t0>6000){nag=true;await say('Let both sticks go back to the middle.');}await sleep(10);}S.big='';}
+// ---------- one CHASE round ----------
+function roundName(p){const sp=p.speed,dw=d=>d>0?'clockwise':'counter-clockwise';
+ if(p.who==='L')return 'Left stick. '+sp+'. '+dw(p.dir)+'.';if(p.who==='R')return 'Right stick. '+sp+'. '+dw(p.dir)+'.';
+ if(p.who==='B')return 'Both sticks. '+sp+'. Both '+dw(p.dir)+'.';return 'Both sticks, opposite ways. Left '+dw(p.dir)+', right '+dw(-p.dir)+'. '+sp+'.';}
+function dirsFor(p){if(p.who==='L')return {L:p.dir};if(p.who==='R')return {R:p.dir};if(p.who==='B')return {L:p.dir,R:p.dir};return {L:p.dir,R:-p.dir};}
+async function chaseRound(p){const dirs=dirsFor(p);const lap=SP[p.speed]*1000;
+ S.dot=!!p.dot;S.active={L:'L' in dirs,R:'R' in dirs};S.show={L:true,R:true};S.target={L:null,R:null};S.line={L:null,R:null};
+ S.phase='intro';S.hz={L:null,R:null};
+ let ins=(p.practice?'Practice round. This one does not count. ':'')+(p.fatigue?'One more, the same as the first round. ':'')+roundName(p);
+ if(p.dot)ins+=' This time, stare at the red dot in the middle the whole round, and chase with your side vision.';
+ ins+=' Two laps.';
+ await say(ins);
+ await thumbCheck();await centerBoth();
+ // Put Chestnut on Hazelnut: Hazelnut waits at the top of the ring
+ for(const k in dirs)S.hz[k]={x:0,y:-0.5,a:-Math.PI/2,dir:dirs[k]};
+ S.phase='line-up';S.big='DOT ON DOT';S.bigColor='#ffea00';S.msg='Put your pink dot on Hazelnut\'s yellow dot'+(Object.keys(dirs).length>1?' on both sides':'')+', and hold it there.';
+ say('Put your pink dot on Hazelnut\'s yellow dot, and hold it there.',false);
+ let held=0,lastT=performance.now(),t0=performance.now(),rem=false;S.ringDir=Object.values(dirs)[0];
+ while(held<1000){const n=performance.now(),dt=n-lastT;lastT=n;const ok=Object.keys(dirs).every(k=>Math.hypot(S[k].x-S.hz[k].x,S[k].y-S.hz[k].y)<0.12);
+  held=ok?held+dt:Math.max(0,held-dt*2);S.ringFill=held/1000;
+  if(!rem&&n-t0>10000){rem=true;say('Put your pink dot on Hazelnut\'s yellow dot.',false);}await sleep(8);}
+ S.ringFill=0;S.big='READY';S.bigColor='#ffd54a';sfx.ready();await say('Ready.',false);S.big='GO!';S.bigColor='#5f5';sfx.go();say('Go.',false);
+ const start=performance.now();S.recording=1;S.phase='chase';S.msg=(p.dot?'Eyes on the red dot. ':'')+'Keep your pink dot on Hazelnut\'s yellow dot. '+p.laps+' lap'+(p.laps>1?'s':'')+'.';
+ while(true){const el=performance.now()-start;if(el>=lap*p.laps)break;for(const k in dirs){const a=-Math.PI/2+dirs[k]*TAU*el/lap;S.hz[k].a=a;S.hz[k].x=Math.cos(a)*0.5;S.hz[k].y=Math.sin(a)*0.5;}await sleep(4);}
+ S.recording=0;S.phase='done';S.big='GOOD';S.bigColor='#5f5';sfx.done();await sleep(700);
+ const r={mode:'chase',who:p.who,speed:p.speed,dir:p.dir,dirs,laps:p.laps,dot:!!p.dot,practice:!!p.practice,fatigue:!!p.fatigue,t0:start,t1:performance.now()};
+ S.hz={L:null,R:null};S.dot=false;S.big='';return r;}
+// ---------- Part 2 blocks ----------
+const posOf=(a,m)=>({x:Math.sin(a*Math.PI/180)*m,y:-Math.cos(a*Math.PI/180)*m});
+async function holdsBlock(p){const k=p.who;S.active={L:k==='L',R:k==='R'};S.show={L:true,R:true};S.phase='intro';
+ await say(SIDE[k][0].toUpperCase()+SIDE[k].slice(1)+' stick holds. A yellow dot appears in 12 spots. Put your pink dot on it and hold it still for 3 seconds. Then let go to the middle.');
+ await thumbCheck();const spots=[];
+ for(const [si,sp] of p.spots.entries()){await centerBoth();S.msg='Spot '+(si+1)+' of '+p.spots.length+': put your pink dot on the yellow dot, then hold it still for 3 seconds.';const tp=posOf(sp.a,sp.push*0.92);S.target[k]=tp;S.phase='hold-reach';S.big='DOT ON DOT';S.bigColor='#ffea00';sfx.pop();
+  const c0=performance.now();await until(()=>Math.hypot(S[k].x-tp.x,S[k].y-tp.y)<0.12,8000);
+  const h0=performance.now();S.recording=1;S.phase='hold';S.big='HOLD IT STILL';S.bigColor='#5f5';await sleep(3000);S.recording=0;
+  spots.push({a:sp.a,n:sp.n,push:sp.push,reachMs:Math.round(h0-c0),t0:h0,t1:h0+3000,tx:tp.x,ty:tp.y});S.target[k]=null;S.big='GOOD';await sleep(300);}
+ S.big='';return {mode:'holds',who:k,spots};}
+async function linesBlock(p){const k=p.who;S.active={L:k==='L',R:k==='R'};S.show={L:true,R:true};S.phase='intro';
+ await say(SIDE[k][0].toUpperCase()+SIDE[k].slice(1)+' stick straight lines. Hazelnut runs from the middle out to the edge and back, in 8 directions. Keep your dot on his dot.');
+ await thumbCheck();const spots=[];
+ for(const [si,sp] of p.spots.entries()){await centerBoth();S.msg='Line '+(si+1)+' of 8: keep your pink dot on Hazelnut as he runs out and back.';S.line[k]=sp.a;S.hz[k]={x:0,y:0};S.phase='line-ready';S.big='READY';S.bigColor='#ffd54a';sfx.ready();await sleep(700);S.big='GO';sfx.go();
+  const t0=performance.now();S.recording=1;S.phase='line';
+  while(performance.now()-t0<2400){const f=(performance.now()-t0)/2400;const m=f<0.5?f*2:2-f*2;const q=posOf(sp.a,m*0.92);S.hz[k].x=q.x;S.hz[k].y=q.y;await sleep(4);}
+  S.recording=0;spots.push({a:sp.a,n:sp.n,t0,t1:performance.now()});S.hz[k]=null;S.line[k]=null;S.big='';await sleep(250);}
+ return {mode:'lines',who:k,spots};}
+async function reactBlock_(p){const k=p.who;S.active={L:k==='L',R:k==='R'};S.show={L:true,R:true};S.phase='intro';
+ await say(SIDE[k][0].toUpperCase()+SIDE[k].slice(1)+' stick quick reaction. Hold the stick in the middle. When the yellow dot pops up, get your pink dot on it as fast as you can.');
+ await thumbCheck();const spots=[];
+ for(const [si,sp] of p.spots.entries()){await centerBoth();S.msg='Pop-up '+(si+1)+' of 8: stick in the middle, then get to the yellow dot fast.';S.phase='react-wait';S.big='WAIT FOR IT';S.bigColor='#9ab';await sleep(900+Math.random()*1600);
+  const tp=posOf(sp.a,0.75);S.target[k]=tp;const c0=performance.now();S.recording=1;S.phase='react';S.big='GO!';S.bigColor='#5f5';sfx.pop();
+  const ok=await until(()=>Math.hypot(S[k].x-tp.x,S[k].y-tp.y)<0.15,4000);const ms=ok?Math.round(performance.now()-c0):null;S.recording=0;
+  spots.push({a:sp.a,ms,t0:c0});S.target[k]=null;S.big=ok?(ms/1000).toFixed(2)+' s':'MISSED';await sleep(400);}
+ S.big='';return {mode:'react',who:k,spots};}
+async function breakRound(){S.phase='break';S.big='BREAK';S.bigColor='#ffd54a';$('brk').style.display='block';$('startName').textContent=LAY.start;S.active={L:false,R:false};
+ await say('Part 1 done. Take a break. When you are ready, click continue, or press '+LAY.start.replace(/[()+]/g,'').trim()+' on the controller.');
+ let go=false;$('cont').onclick=()=>{go=true;};await until(()=>!S.btn.has(9));await until(()=>go||S.btn.has(9));await until(()=>!S.btn.has(9));$('brk').style.display='none';S.big='';return {mode:'break'};}
+async function main(){A();$('setup').style.display='none';S.startT=Date.now();
+ await say('Chase the squirrel. You are Chestnut, the grey squirrel with the pink dot. Keep both thumbs on both sticks the whole test. Keep the other stick still. Every round starts the same way: flick both sticks, let go to the middle, then dot on dot.');
+ for(let i=0;i<PLAN.length;i++){S.round=i;const p=PLAN[i];let r;
+  if(p.mode==='chase'){r=await chaseRound(p);if(p.practice){const m=chaseMetric(r,'L');let tries=1;while(m&&m.on<35&&tries<3){tries++;await say('Let\'s practice once more. Keep your pink dot on Hazelnut\'s yellow dot.');r=await chaseRound(p);const m2=chaseMetric(r,'L');if(!m2||m2.on>=35)break;}}}
+  else if(p.mode==='break')r=await breakRound();else if(p.mode==='holds')r=await holdsBlock(p);else if(p.mode==='lines')r=await linesBlock(p);else r=await reactBlock_(p);
+  r.round=i;S.results.push(r);}
+ S.round=PLAN.length;S.phase='end';S.big='DONE!';S.bigColor='#5f5';S.active={L:false,R:false};await say('Done. Great job. Your results and charts are below. Save them.');showEnd();}
+// ---------- metrics ----------
+function seg(t0,t1){return S.samples.filter(s=>s[0]>=t0&&s[0]<=t1);}
+function shake(arr){if(arr.length<15)return null;let e=0,n=0;for(let i=6;i<arr.length-6;i++){let mx=0,my=0;for(let j=i-6;j<=i+6;j++){mx+=arr[j][0];my+=arr[j][1];}mx/=13;my/=13;e+=(arr[i][0]-mx)**2+(arr[i][1]-my)**2;n++;}return +(Math.sqrt(e/n)*100).toFixed(1);}
+function chaseMetric(r,k){if(!(k in r.dirs))return null;const ss=seg(r.t0,r.t1);if(!ss.length)return null;const ix=k==='L'?1:3,hx=k==='L'?7:9;
+ let on=0,lag=0,rad=0,rad2=0,n=0;const pts=[];
+ for(const s of ss){if(s[hx]==='')continue;const px=s[ix],py=s[ix+1],qx=s[hx],qy=s[hx+1];const d=Math.hypot(px-qx,py-qy);if(d<0.12)on++;
+  const ap=Math.atan2(py,px),aq=Math.atan2(qy,qx);let da=(aq-ap)*r.dirs[k];while(da>Math.PI)da-=TAU;while(da<-Math.PI)da+=TAU;const m=Math.hypot(px,py);if(m>0.15)lag+=da*180/Math.PI;
+  rad+=m;rad2+=m*m;n++;pts.push([px,py]);}
+ if(!n)return null;const mr=rad/n;return {on:Math.round(on/n*100),lagDeg:Math.round(lag/n),push:+mr.toFixed(2),wobble:+(Math.sqrt(Math.max(0,rad2/n-mr*mr))*100).toFixed(1),shake:shake(pts)};}
+function restMetric(r,k){const ss=seg(r.t0,r.t1);if(!ss.length)return null;const ix=k==='L'?1:3;const m=ss.map(s=>Math.hypot(s[ix],s[ix+1]));const srt=[...m].sort((a,b)=>a-b);
+ const pts=ss.map(s=>[s[ix],s[ix+1]]);return {rest:Math.round(srt[srt.length>>1]*100),max:Math.round(srt[srt.length-1]*100),moved:srt[srt.length-1]>0.2,shake:shake(pts)};}
+function metrics(){const out=[];for(const r of S.results){if(r.mode==='break')continue;
+ if(r.mode==='chase'){const o={n:r.practice?'practice':r.round,what:'chase · '+roundName(r).replace(/\.$/,'')+(r.dot?' · STARE AT DOT':'')+(r.fatigue?' · FATIGUE REPEAT':''),mode:'chase',who:r.who,speed:r.speed,dir:r.dir,dot:r.dot,practice:r.practice,fatigue:r.fatigue};
+  for(const k of['L','R']){const m=chaseMetric(r,k);if(m)o[k]=m;else o[k+'rest']=restMetric(r,k);}const f=S.flicks.filter(f=>f.round===r.round).pop();if(f)o.flick=f;out.push(o);}
+ if(r.mode==='holds'){const k=r.who,ix=k==='L'?1:3,o={n:r.round,what:SIDE[k]+' stick holds (12 spots, 3 s each)',mode:'holds',who:k,spots:[]};
+  for(const sp of r.spots){const ss=seg(sp.t0,sp.t1);const d=ss.map(s=>Math.hypot(s[ix]-sp.tx,s[ix+1]-sp.ty));const on=d.filter(v=>v<0.12).length/(d.length||1);
+   const mx=ss.reduce((a,s)=>a+s[ix],0)/(ss.length||1),my=ss.reduce((a,s)=>a+s[ix+1],0)/(ss.length||1);const wob=Math.sqrt(ss.reduce((a,s)=>a+(s[ix]-mx)**2+(s[ix+1]-my)**2,0)/(ss.length||1));
+   const other=restMetric({t0:sp.t0,t1:sp.t1},k==='L'?'R':'L');
+   o.spots.push({dir:sp.n,push:sp.push,on:Math.round(on*100),wobble:+(wob*100).toFixed(1),reachMs:sp.reachMs,shake:shake(ss.map(s=>[s[ix],s[ix+1]])),otherMax:other?other.max:null});}
+  out.push(o);}
+ if(r.mode==='lines'){const k=r.who,ix=k==='L'?1:3,o={n:r.round,what:SIDE[k]+' stick straight lines (8 directions)',mode:'lines',who:k,spots:[]};
+  for(const sp of r.spots){const ss=seg(sp.t0,sp.t1);const ux=Math.sin(sp.a*Math.PI/180),uy=-Math.cos(sp.a*Math.PI/180);let on=0,reach=0;
+   for(const s of ss){const px=s[ix],py=s[ix+1];const along=px*ux+py*uy,perp=Math.abs(-px*uy+py*ux);if(perp<0.12)on++;reach=Math.max(reach,along);}
+   o.spots.push({dir:sp.n,onLine:Math.round(on/(ss.length||1)*100),reach:+reach.toFixed(2)});}out.push(o);}
+ if(r.mode==='react'){const k=r.who;const ms=r.spots.map(s=>s.ms);const ok=ms.filter(v=>v!=null);out.push({n:r.round,what:SIDE[k]+' stick quick reaction (8 pops)',mode:'react',who:k,times:ms,avgMs:ok.length?Math.round(ok.reduce((a,b)=>a+b,0)/ok.length):null,missed:ms.length-ok.length});}}
+ return out;}
+function fmtObj(o){return Object.entries(o).filter(([k])=>!['n','what','mode','who','speed','dir','dot','practice','fatigue','spots','times'].includes(k)).map(([k,v])=>{
+ if(k==='L'||k==='R')return (k==='L'?'LEFT':'RIGHT')+' on '+v.on+'% push '+v.push+' lag '+v.lagDeg+'° wobble '+v.wobble+'% shake '+v.shake;
+ if(k==='Lrest'||k==='Rrest')return v?('resting '+(k[0]==='L'?'LEFT':'RIGHT')+' stick: rest '+v.rest+'% max '+v.max+'% moved '+(v.moved?'YES':'no')+' shake '+v.shake):'';
+ if(k==='flick')return 'flick LEFT '+compass(v.L.deg)+' '+Math.round(v.L.peak*100)+'%, RIGHT '+compass(v.R.deg)+' '+Math.round(v.R.peak*100)+'%';return k+': '+v;}).filter(Boolean).join(' | ');}
+function logText(M){const d=new Date(),p2=n=>String(n).padStart(2,'0');const stamp=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+p2(d.getMinutes());
+ const L=['DVIC CHECK-UP LOG — CHASE THE SQUIRREL','Date: '+stamp+' · Controller: '+S.pad+' · setup: '+KINDS[KIND]+' · '+S.samples.length+' data points (125 a second)','Credits: Squirrel Hunter XP (youtube.com/@SquirrelHunterXP) · Claude AI','',
+ '*** NOT MEDICAL ADVICE. This is a game test, not a medical test. Anything here is just a','*** recommendation for setting up controls. It\'s XP, not MD. If something worries you,','*** talk to a real doctor or occupational therapist.','','HOW TO USE: save this file, then copy everything below the line into your own AI agent.','','----- COPY FROM HERE -----','',
+ 'You are "Doc XP", a pretend doctor for video game controllers. It\'s XP, not MD. You are NOT a real doctor and this is NOT medical','advice — say that once, kindly, then just help.','',
+ 'This is a log from DVIC "Chase the Squirrel" (Disabled Veterans Input Changer). The player follows a running target around a ring at half','push with one stick, both sticks, or both sticks going opposite ways, at slow (8 s a lap), medium (4 s) and fast (2 s), clockwise and','counter-clockwise. The player was told ONCE to keep both thumbs on both sticks and keep the other stick still. In one-stick rounds the','"resting" stick is the stick NOT being used: it shows whether that thumb moves along (mirror movement) — normal for many people, more so','with effort or fatigue. "Stare at dot" rounds = eyes fixed on a center dot, chasing with side vision. Before every round both sticks are','flicked to the edge (proves both thumbs are on); "flick" = which way and how far each thumb flicked. Part 2: 12 hold spots per stick','(8 directions at half push + 4 at full push, 3 s each), straight lines center→edge→center in 8 directions, and quick reaction to 8 pop-ups.','',
+ 'Please: 1) circles: which stick and direction is strongest/weakest, how speed changes it, both-at-once and opposite ways; 2) timing:','lag + = behind the target, - = ahead; push = average distance from center (target is 0.50); 3) resting stick: does it move by itself, when;','4) holds: weak directions, wobble; 5) lines: which directions drift or fall short; 6) reaction; 7) "shake" = small fast jitter score','(higher = shakier); 8) stare-at-dot vs normal; fatigue repeat vs first round; 9) recommend DVIC settings ONLY: per-stick curves,','dead zone (inner/outer), anti-wobble smoothing, mirror filter for the resting stick, Smooth Assist with a helper. Short, friendly, easy','to hear with read-aloud. No tables. Military time.',''];
+ M.forEach(o=>{if(o.mode==='chase')L.push(o.n+' | '+o.what+' | '+fmtObj(o));else if(o.mode==='holds'){L.push(o.n+' | '+o.what);o.spots.forEach(s=>L.push('   hold '+s.dir+' at '+(s.push*100)+'%: on '+s.on+'% wobble '+s.wobble+'% shake '+s.shake+' reach '+(s.reachMs/1000).toFixed(2)+' s · other stick max '+s.otherMax+'%'));}
+  else if(o.mode==='lines'){L.push(o.n+' | '+o.what);o.spots.forEach(s=>L.push('   line '+s.dir+': on line '+s.onLine+'% reach '+s.reach));}
+  else L.push(o.n+' | '+o.what+' | times '+o.times.map(v=>v==null?'missed':(v/1000).toFixed(2)+' s').join(', ')+' | average '+(o.avgMs/1000).toFixed(2)+' s');});
+ L.push('','----- END OF COPY -----','NOT MEDICAL ADVICE — just a recommendation. Squirrel Hunter XP · Claude AI');return L.join('\n');}
+function csv(){const rows=['ms,left_x,left_y,right_x,right_y,round,recording,hazelnut_left_x,hazelnut_left_y,hazelnut_right_x,hazelnut_right_y'];S.samples.forEach(s=>rows.push(s.join(',')));return rows.join('\n');}
+// save a file: inside a published Claude page use its save button; anywhere else a normal download
+let DLNS;const _dlns=()=>{if(DLNS===undefined)DLNS=(window.claude&&claude.use)?claude.use('downloads').catch(()=>null):Promise.resolve(null);return DLNS;};
+async function dl(name,blob){const say_=t=>{$('ok').textContent=' '+t;};
+ try{const d=await _dlns();if(d){await d.save({filename:name,data:blob});say_('Saved: '+name);return;}}
+ catch(e){if(e&&e.code==='declined'){say_('Not saved (you said no).');return;}}
+ if(window.claude){say_('Saving files is off on this shared link: right-click the charts → "Save image as", and use COPY LOG + PROMPT.');return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();say_('Saved to your Downloads: '+name);}
+function fileStamp(){const d=new Date(),p2=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+p2(d.getMinutes());}
+function showEnd(){const M=metrics();window.CS_M=M;const t=logText(M);window.CS_LOG=t;$('end').style.display='block';$('log').textContent=t;drawCharts(M);$('end').scrollIntoView({behavior:'smooth'});
+ if(location.port==='8765'){fetch('/api/save-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:'chase',stamp:fileStamp(),log:t,csv:csv(),png:$('charts').toDataURL('image/png')})}).then(r=>r.json()).then(j=>{if(j.ok)$('ok').textContent=' Saved in DVIC\'s Test results folder too.';}).catch(()=>{});}}
+$('cp').onclick=()=>{navigator.clipboard.writeText(window.CS_LOG).then(()=>{$('ok').textContent=' Copied!';},()=>{$('ok').textContent=' Copy blocked: select the log below and press Ctrl+C.';});};
+$('sf').onclick=()=>dl('DVIC Chase the Squirrel '+fileStamp()+' - log + AI prompt.txt',new Blob([window.CS_LOG],{type:'text/plain'}));
+$('sr').onclick=()=>dl('DVIC Chase the Squirrel '+fileStamp()+' - raw data.csv',new Blob([csv()],{type:'text/csv'}));
+$('spng').onclick=()=>$('charts').toBlob(b=>{dl('DVIC Chase the Squirrel '+fileStamp()+' - results.png',b);});
+// ---------- end-of-test charts ----------
+function drawCharts(M){const cv=$('charts');const W=1700,H=3080;cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ const BG='#181b14',PAN='#20251a',TX='#e6e9dc',MU='#9aa38c',GR='#33392c',BL='#338ced',OR='#e76624',GO='#e8b04a',GD='#53c556',BD='#eb6263';
+ c.fillStyle=BG;c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle=GO;c.font='bold 40px Segoe UI';c.fillText('DVIC CHASE THE SQUIRREL — RESULTS',W/2,56);
+ c.fillStyle=TX;c.font='20px Segoe UI';c.fillText(S.pad+' · '+KINDS[KIND]+' · '+fileStamp(),W/2,90);
+ c.fillStyle=MU;c.font='17px Segoe UI';c.fillText('XP, not MD — not medical advice, just recommendations · Blue = LEFT stick · Orange = RIGHT stick · Credits: Squirrel Hunter XP · Claude AI',W/2,118);
+ const ch=M.filter(o=>o.mode==='chase'&&!o.practice);const one=ch.filter(o=>(o.who==='L'||o.who==='R')&&!o.dot&&!o.fatigue);
+ const get=(who,sp,d)=>{const o=one.find(o=>o.who===who&&o.speed===sp&&o.dir===d);return o&&o[who]?o[who].on:null;};
+ const rest=ch.filter(o=>o.Lrest||o.Rrest).map(o=>o.Lrest||o.Rrest);const moved=rest.filter(r=>r&&r.moved).length;
+ const fl=S.flicks.length;const holds=M.filter(o=>o.mode==='holds');const allH=holds.flatMap(o=>o.spots);const re=M.filter(o=>o.mode==='react');
+ const best=k=>{let b=null;for(const sp of['slow','medium','fast'])for(const d of[1,-1]){const v=get(k,sp,d);if(v!=null&&(!b||v>b.v))b={v,sp,d};}return b;};
+ const bL=best('L'),bR=best('R');
+ const tiles=[[fl+' / '+fl,'thumb checks passed',true],[allH.length?Math.round(allH.reduce((a,s)=>a+s.on,0)/allH.length)+'%':'—','on target in holds',true],
+  [re.map(o=>o.avgMs?(o.avgMs/1000).toFixed(2):'—').join(' / ')+' s','reaction LEFT / RIGHT',true],[(bL?bL.v:'—')+'% / '+(bR?bR.v:'—')+'%','best circle LEFT / RIGHT',true],
+  [moved+' of '+rest.length,'rounds the resting stick moved',moved<=rest.length*0.2],[String(S.samples.length),'data points',true]];
+ tiles.forEach((t,i)=>{const x=40+i*272,y=145;c.fillStyle='#262c1e';c.strokeStyle=t[2]?GD:GO;c.lineWidth=3;c.beginPath();c.roundRect(x,y,256,120,12);c.fill();c.stroke();c.fillStyle=t[2]?GD:GO;c.font='bold 30px Segoe UI';c.fillText(t[0],x+128,y+56);c.fillStyle=TX;c.font='17px Segoe UI';c.fillText(t[1],x+128,y+94);});
+ function panel(x,y,w,h,title,sub){c.fillStyle=PAN;c.fillRect(x,y,w,h);c.textAlign='left';c.fillStyle=TX;c.font='bold 22px Segoe UI';c.fillText(title,x,y-34);c.fillStyle=MU;c.font='15px Segoe UI';c.fillText(sub,x,y-12);c.textAlign='center';}
+ function yaxis(x,y,w,h,lo,hi,step){c.font='13px Segoe UI';c.textAlign='right';for(let v=lo;v<=hi+1e-9;v+=step){const yy=y+h-(v-lo)/(hi-lo)*h;c.strokeStyle=GR;c.lineWidth=1;c.beginPath();c.moveTo(x,yy);c.lineTo(x+w,yy);c.stroke();c.fillStyle=MU;c.fillText(v,x-6,yy+4);}c.textAlign='center';}
+ const Y=(y,h,lo,hi,v)=>y+h-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*h;
+ function bars(x,y,w,h,cats,series,lo,hi){hi=hi*1.12;yaxis(x,y,w,h,lo,Math.floor(hi/20)*20,20);const n=cats.length,gw=w/n,bw=gw*0.8/series.length;
+  cats.forEach((cat,i)=>{series.forEach((s,j)=>{const v=s.v[i];if(v==null)return;const bx=x+i*gw+gw*0.1+j*bw;c.fillStyle=s.c;c.fillRect(bx,Y(y,h,lo,hi,v),bw-3,y+h-Y(y,h,lo,hi,v));c.fillStyle=TX;c.font='13px Segoe UI';c.fillText(v,bx+bw/2,Y(y,h,lo,hi,v)-5);});
+   c.fillStyle=MU;c.font='14px Segoe UI';cat.split('\n').forEach((s,k)=>c.fillText(s,x+i*gw+gw/2,y+h+18+k*16));});}
+ function note(x,y,t){c.fillStyle=GO;c.font='15px Segoe UI';c.textAlign='left';t.split('\n').forEach((s,i)=>c.fillText(s,x,y+i*20));c.textAlign='center';}
+ // 1 one-stick circles
+ const cats=['slow\nCW','slow\nCCW','med\nCW','med\nCCW','fast\nCW','fast\nCCW'];const SPD=['slow','slow','medium','medium','fast','fast'],DR=[1,-1,1,-1,1,-1];
+ let x=70,y=350,w=760,h=300;panel(x,y,w,h,'1. One stick: % of time dot on dot','by speed and direction');
+ bars(x,y,w,h,cats,[{c:BL,v:SPD.map((s,i)=>get('L',s,DR[i]))},{c:OR,v:SPD.map((s,i)=>get('R',s,DR[i]))}],0,100);
+ note(x,y+h+56,'Higher = better. Most hands have a "good way" and a "hard way" around the circle.');
+ // 2 both sticks
+ x=900;panel(x,y,w,h,'2. Both sticks at once','B = same way · OPP = opposite ways (direction = left stick)');
+ const both=ch.filter(o=>(o.who==='B'||o.who==='O')&&!o.dot);bars(x,y,w,h,both.map(o=>(o.who==='O'?'OPP ':'')+(o.speed==='medium'?'med':o.speed)+'\n'+(o.dir>0?'CW':'CCW')),[{c:BL,v:both.map(o=>o.L?o.L.on:null)},{c:OR,v:both.map(o=>o.R?o.R.on:null)}],0,100);
+ note(x,y+h+56,'Doing two things at once is hard for everyone; the drop from chart 1 shows how much.');
+ // 3 trails (the jittery circles)
+ y=800;x=70;w=1560;h=430;panel(x,y,w,h,'3. Your circles (medium speed, one stick) — what your thumb actually drew','dashed = the ring Hazelnut ran on · each trail = one round');
+ const trailRounds=one.filter(o=>o.speed==='medium');trailRounds.forEach((o,i)=>{const r=S.results.find(r=>r.round===o.n);if(!r)return;const k=o.who,ix=k==='L'?1:3;const cxp=x+120+i*(w-240)/Math.max(1,trailRounds.length-1),cyp=y+h/2-10,R=170;
+  c.strokeStyle='#555f48';c.setLineDash([6,6]);c.lineWidth=2;c.beginPath();c.arc(cxp,cyp,R*0.5/0.9*0.9,0,TAU);c.stroke();c.setLineDash([]);
+  c.strokeStyle=k==='L'?BL:OR;c.lineWidth=1.6;c.beginPath();seg(r.t0,r.t1).forEach((s,j)=>{const px=cxp+s[ix]*R,py=cyp+s[ix+1]*R;j?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();
+  c.fillStyle=TX;c.font='bold 15px Segoe UI';c.fillText((k==='L'?'LEFT':'RIGHT')+' '+(o.dir>0?'clockwise':'counter-clockwise')+': '+o[k].on+'%',cxp,y+h-18);});
+ // 4 resting stick
+ y=1360;x=70;w=760;h=300;panel(x,y,w,h,'4. The stick you were NOT using','max % it moved by itself in each one-stick round · line = 20%');
+ const rr=ch.filter(o=>o.Lrest||o.Rrest);yaxis(x,y,w,h,0,100,20);c.strokeStyle=BD;c.setLineDash([8,6]);c.beginPath();c.moveTo(x,Y(y,h,0,100,20));c.lineTo(x+w,Y(y,h,0,100,20));c.stroke();c.setLineDash([]);
+ rr.forEach((o,i)=>{const r=o.Lrest||o.Rrest;const isL=!!o.Lrest;const bx=x+8+i*(w-16)/rr.length;const bw=(w-16)/rr.length*0.75;c.fillStyle=isL?BL:OR;c.fillRect(bx,Y(y,h,0,100,Math.max(1,r.max)),bw,y+h-Y(y,h,0,100,Math.max(1,r.max)));c.fillStyle=MU;c.font='12px Segoe UI';c.fillText('r'+o.n,bx+bw/2,y+h+14);if(r.max>=10){c.fillStyle=TX;c.fillText(r.max+'%',bx+bw/2,Y(y,h,0,100,r.max)-5);}});
+ note(x,y+h+36,'Blue = left stick resting (right was working) · orange = right stick resting. Over the line = it moved along.\nMoving the other thumb along is normal for many people, more with effort or when tired. DVIC\'s mirror filter can hide it.');
+ // 5 flicks
+ x=900;panel(x,y,w,h,'5. Thumb check flicks','which way each thumb flicked out (every round)');
+ for(const [k,cx0] of[['L',x+w*0.28],['R',x+w*0.72]]){const cy0=y+h/2,R=110;c.strokeStyle=GR;c.lineWidth=2;c.beginPath();c.arc(cx0,cy0,R,0,TAU);c.stroke();
+  S.flicks.forEach(f=>{const d=f[k].deg*Math.PI/180;c.strokeStyle=k==='L'?BL:OR;c.globalAlpha=0.5;c.lineWidth=3;c.beginPath();c.moveTo(cx0,cy0);c.lineTo(cx0+Math.sin(d)*R*f[k].peak,cy0-Math.cos(d)*R*f[k].peak);c.stroke();c.globalAlpha=1;});
+  c.fillStyle=TX;c.font='bold 16px Segoe UI';c.fillText(k==='L'?'LEFT':'RIGHT',cx0,y+h-12);c.fillStyle=MU;c.font='13px Segoe UI';c.fillText('up',cx0,cy0-R-6);}
+ // 6 holds radar
+ y=1790;x=70;w=760;h=360;panel(x,y,w,h,'6. Holds: % on target in each direction (half push)','outer ring = 100% · dot = how still (smaller wobble = better)');
+ for(const [k,cx0] of[['L',x+w*0.25],['R',x+w*0.75]]){const o=holds.find(o=>o.who===k);const cy0=y+h/2-8,R=112;[25,50,75,100].forEach(v=>{c.strokeStyle=GR;c.beginPath();c.arc(cx0,cy0,R*v/100,0,TAU);c.stroke();});
+  if(o){const hs=o.spots.filter(s=>s.push===0.5);c.fillStyle=k==='L'?'rgba(51,140,237,.35)':'rgba(231,102,36,.35)';c.strokeStyle=k==='L'?BL:OR;c.lineWidth=3;c.beginPath();
+   hs.forEach((s,j)=>{const a=DIRS8.find(d=>d[1]===s.dir)[0]*Math.PI/180;const px=cx0+Math.sin(a)*R*s.on/100,py=cy0-Math.cos(a)*R*s.on/100;j?c.lineTo(px,py):c.moveTo(px,py);});c.closePath();c.fill();c.stroke();
+   hs.forEach(s=>{const a=DIRS8.find(d=>d[1]===s.dir)[0]*Math.PI/180;c.fillStyle=MU;c.font='12px Segoe UI';c.fillText(s.on+'%',cx0+Math.sin(a)*(R+18),cy0-Math.cos(a)*(R+14)+4);});}
+  c.fillStyle=TX;c.font='bold 16px Segoe UI';c.fillText(k==='L'?'LEFT':'RIGHT',cx0,y+h-4);}
+ // 7 lines + reaction
+ x=900;panel(x,y,w,h,'7. Straight lines (on line %) and quick reaction','bars = on the line · numbers under = how far out it reached');
+ const lines=M.filter(o=>o.mode==='lines');const lc=DIRS8.map(d=>d[1].replace('-','-\n'));
+ bars(x,y,w,h-40,lc,[{c:BL,v:DIRS8.map(d=>{const o=lines.find(o=>o.who==='L');const s=o&&o.spots.find(s=>s.dir===d[1]);return s?s.onLine:null;})},{c:OR,v:DIRS8.map(d=>{const o=lines.find(o=>o.who==='R');const s=o&&o.spots.find(s=>s.dir===d[1]);return s?s.onLine:null;})}],0,100);
+ const reachTxt=k=>{const o=lines.find(o=>o.who===k);return o?o.spots.map(s=>Math.round(s.reach*100)).join(' · '):'—';};
+ c.textAlign='left';c.font='14px Segoe UI';c.fillStyle=BL;c.fillText('LEFT reach %: '+reachTxt('L'),x,y+h+30);c.fillStyle=OR;c.fillText('RIGHT reach %: '+reachTxt('R'),x,y+h+50);
+ const rt=k=>{const o=re.find(o=>o.who===k);return o?o.times.map(v=>v==null?'miss':(v/1000).toFixed(2)).join(' · ')+' s':'—';};
+ c.fillStyle=BL;c.fillText('LEFT reaction: '+rt('L'),x,y+h+74);c.fillStyle=OR;c.fillText('RIGHT reaction: '+rt('R'),x,y+h+94);c.textAlign='center';
+ // 8 recommendations
+ y=2330;x=70;w=1560;h=680;c.fillStyle='#262c1e';c.strokeStyle=GO;c.lineWidth=3;c.beginPath();c.roundRect(x,y,w,h,14);c.fill();c.stroke();
+ c.textAlign='left';c.fillStyle=GO;c.font='bold 24px Segoe UI';c.fillText('WHAT IT MEANS + RECOMMENDED DVIC SETTINGS (XP, not MD — just recommendations)',x+24,y+42);
+ const recs=[];
+ const dirTxt=b=>b?(b.d>0?'clockwise':'counter-clockwise'):'—';
+ if(bL&&bR)recs.push([BL,'Good way: LEFT stick is best going '+dirTxt(bL)+' ('+bL.v+'%), RIGHT stick best going '+dirTxt(bR)+' ('+bR.v+'%).']);
+ const hardL=['slow','medium','fast'].map(sp=>{const a=get('L',sp,1),b=get('L',sp,-1);return a!=null&&b!=null?Math.abs(a-b):0;});const gap=Math.max(...hardL,0);
+ if(gap>=20)recs.push([GO,'Big gap between your good way and hard way (up to '+gap+' points). Per-stick curves + a little anti-wobble smoothing help the hard way.']);
+ if(moved>0)recs.push([GO,'The resting stick moved by itself in '+moved+' of '+rest.length+' rounds. Mirror filter (off by default) can hide it: start at 20%.']);
+ else recs.push([GD,'The resting stick stayed still. No mirror filter needed.']);
+ const sh=ch.flatMap(o=>['L','R'].filter(k=>o[k]&&o[k].shake!=null).map(k=>o[k].shake));if(sh.length){const ms=Math.round(sh.reduce((a,b)=>a+b,0)/sh.length*10)/10;recs.push([ms>6?GO:GD,'Shake score average '+ms+(ms>6?' — anti-wobble smoothing (Smooth Assist or the tremor filter) would steady your aim.':' — steady. Smoothing optional.')]);}
+ const restBase=ch.filter(o=>o.Lrest||o.Rrest).map(o=>(o.Lrest||o.Rrest).rest);if(restBase.length){const rb=Math.max(...restBase);recs.push([rb>8?GO:GD,'Sticks rest at up to '+rb+'% off center'+(rb>8?' — raise the inner dead zone to '+(rb+4)+'% (the Drift Fix does this for you).':' — the normal dead zone covers it.')]);}
+ const weak=allH.filter(s=>s.on<85);if(weak.length)recs.push([GO,'Weaker hold spots: '+weak.slice(0,5).map(s=>s.dir+' '+s.on+'%').join(', ')+'. A slightly bigger dead zone or a gentler curve in those directions helps.']);
+ else if(allH.length)recs.push([GD,'Holds were steady in every direction.']);
+ const dotR=ch.filter(o=>o.dot);dotR.forEach(o=>{const twin=ch.find(t=>!t.dot&&!t.fatigue&&t.who===o.who&&t.speed===o.speed&&t.dir===o.dir);if(twin){const k=o.who==='R'?'R':'L';if(o[k]&&twin[k])recs.push([BL,'Stare-at-dot vs normal ('+(o.who==='B'?'both':SIDE[o.who])+' '+o.speed+'): '+o[k].on+'% vs '+twin[k].on+'%. A big drop = you lean on your eyes more than your side vision.']);}});
+ const fat=ch.find(o=>o.fatigue),first=ch.find(o=>!o.fatigue&&!o.dot&&o.who==='L'&&o.speed==='slow'&&o.dir===1);if(fat&&first&&fat.L&&first.L)recs.push([fat.L.on<first.L.on-10?GO:GD,'Fatigue check (same round at start and end): '+first.L.on+'% then '+fat.L.on+'%.'+(fat.L.on<first.L.on-10?' Tired hands lose accuracy: a break reminder after about 15 minutes may help.':' No real drop.')]);
+ recs.push([BL,'Helper idea: Smooth Assist 50% / 0.4 s lets a second person steady the hard way without taking over.']);
+ recs.slice(0,11).forEach((r,i)=>{const yy=y+92+i*52;c.fillStyle=r[0];c.beginPath();c.arc(x+38,yy-6,11,0,TAU);c.fill();c.fillStyle=TX;c.font='18px Segoe UI';c.fillText(r[1],x+62,yy);});c.textAlign='center';}
+// ---------- drawing: two arenas, squirrels, dot on dot ----------
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;
+function size(){W=Math.max(700,Math.min(innerWidth-30,(innerHeight-240)/0.49,1900));H=Math.round(W*0.49);cv.width=W;cv.height=H;}size();addEventListener('resize',size);
+function ell(x,a,b,rx,ry,rot=0){x.beginPath();x.ellipse(a,b,Math.max(rx,1e-4),Math.max(ry,1e-4),rot,0,TAU);}
+function rgr(x,x0,y0,r0,x1,y1,r1,st){const g=x.createRadialGradient(x0,y0,r0,x1,y1,r1);st.forEach(([o,c])=>g.addColorStop(o,c));return g;}
+const OUT='#272b30';
+// species from the official squirrel art: Chestnut = grey (NO white nose, white chest only); Hazelnut = red with ear tufts
+const SPC={gray:{l:'#cdd2d8',m:'#979ea6',d:'#61676f',foot:'#868d95',tail:['#d2d6db','#9aa1a9','#666c74'],ear:['#c78149','#8f5428'],chest:'#fffbf2',muzzle:null},
+ red:{l:'#eda56e',m:'#c4693a',d:'#80401e',foot:'#a8582c',tail:['#f0a062','#c4622e','#80391a'],ear:['#c8642e','#80391a'],chest:'#fff8ee',muzzle:'#fff1dc',tuft:1}};
+// side view running squirrel in the same style (unit size ~1.4 long), facing +x; ph = run cycle phase 0..1
+function runSquirrel(x,P,ph,moving){const b=moving?Math.sin(ph*TAU):0,b2=moving?Math.sin(ph*TAU+Math.PI):0;x.lineJoin='round';x.lineCap='round';x.strokeStyle=OUT;x.lineWidth=0.06;
+ // tail: big bushy S behind, bounces with the stride
+ x.save();x.translate(-0.42,-0.05);x.rotate(-0.25+b*0.18);x.beginPath();x.moveTo(0.05,0.05);x.bezierCurveTo(-0.55,0.15,-0.75,-0.55,-0.35,-0.85);x.bezierCurveTo(-0.05,-1.05,0.25,-0.75,0.05,-0.5);x.bezierCurveTo(-0.08,-0.32,0.02,-0.12,0.1,-0.08);x.closePath();
+ x.fillStyle=rgr(x,-0.3,-0.55,0.05,-0.25,-0.45,0.7,[[0,P.tail[0]],[0.55,P.tail[1]],[1,P.tail[2]]]);x.fill();x.stroke();x.restore();
+ // back legs + front legs (alternate)
+ const leg=(lx,ly,sw,front)=>{x.save();x.translate(lx,ly);x.rotate(sw*0.7);ell(x,0,0.13,0.08,0.16);x.fillStyle=P.m;x.fill();x.stroke();ell(x,front?0.05:0.07,0.28,front?0.07:0.11,0.045);x.fillStyle=P.foot;x.fill();x.stroke();x.restore();};
+ leg(-0.22,0.12,b2,false);leg(0.24,0.1,b,true);
+ // body
+ x.save();x.translate(0,moving?-Math.abs(b)*0.05:0);ell(x,0,0,0.46,0.27,-0.08);x.fillStyle=rgr(x,-0.1,-0.12,0.03,0,0,0.5,[[0,P.l],[0.55,P.m],[1,P.d]]);x.fill();x.stroke();
+ // white chest only
+ ell(x,0.2,0.08,0.18,0.14,-0.4);x.fillStyle=P.chest;x.fill();
+ leg(-0.15,0.1,b,false);leg(0.3,0.08,b2,true);
+ // head
+ ell(x,0.5,-0.2,0.24,0.21);x.fillStyle=rgr(x,0.45,-0.3,0.02,0.5,-0.2,0.3,[[0,P.l],[0.6,P.m],[1,P.d]]);x.fill();x.stroke();
+ if(P.muzzle){ell(x,0.66,-0.15,0.09,0.07);x.fillStyle=P.muzzle;x.fill();}
+ // ear (+ tuft for red)
+ x.beginPath();x.moveTo(0.38,-0.34);x.quadraticCurveTo(0.42,-0.62,0.52,-0.36);x.closePath();x.fillStyle=P.ear[0];x.fill();x.stroke();
+ if(P.tuft){x.beginPath();x.moveTo(0.42,-0.55);x.lineTo(0.44,-0.7);x.lineTo(0.48,-0.54);x.closePath();x.fillStyle=P.ear[1];x.fill();}
+ // eye + nose
+ ell(x,0.58,-0.25,0.045,0.055);x.fillStyle='#15100c';x.fill();ell(x,0.595,-0.27,0.016,0.016);x.fillStyle='#fff';x.fill();
+ ell(x,0.73,-0.17,0.03,0.025);x.fillStyle='#3a2219';x.fill();x.restore();}
+function drawSquirrel(px,py,sz,P,heading,ph,moving){cx.save();cx.translate(px,py);let h=heading;const flip=Math.cos(h)<0;cx.rotate(flip?h+Math.PI:h);cx.scale(flip?-sz:sz,sz);
+ cx.translate(-0.02,0.16);   // center mass of the whole squirrel (body + head + tail) sits on the dot
+ runSquirrel(cx,P,ph,moving);cx.restore();}
+function targetRing(x,y,R,on){const r=R*0.065;cx.beginPath();cx.arc(x,y,r+4,0,TAU);cx.fillStyle='#000';cx.fill();cx.beginPath();cx.arc(x,y,r,0,TAU);cx.fillStyle=on?'#5fff5f':'#ffea00';cx.fill();}
+function hiDot(x,y,r,fill,ring){cx.beginPath();cx.arc(x,y,r+4,0,TAU);cx.fillStyle=ring;cx.fill();cx.beginPath();cx.arc(x,y,r,0,TAU);cx.fillStyle=fill;cx.fill();}
+let lastN=performance.now();
+function arena(k,cx0,cy0,R,n,dt){const act=S.active[k];cx.save();cx.globalAlpha=act||S.phase==='thumbs'||S.phase==='center'?1:0.72;
+ // ground
+ cx.fillStyle=act?'#1f2a1f':'#1a221a';cx.beginPath();cx.arc(cx0,cy0,R*1.06,0,TAU);cx.fill();
+ cx.strokeStyle=act?'#6f8a5a':'#3e4a36';cx.lineWidth=3;cx.beginPath();cx.arc(cx0,cy0,R,0,TAU);cx.stroke();
+ // the ring Hazelnut runs on (half push)
+ cx.setLineDash([10,9]);cx.strokeStyle=act?'#c9b56a':'#57603f';cx.lineWidth=3;cx.beginPath();cx.arc(cx0,cy0,R*0.5,0,TAU);cx.stroke();cx.setLineDash([]);
+ // center cross
+ cx.strokeStyle='#3e4a36';cx.lineWidth=1;cx.beginPath();cx.moveTo(cx0-R,cy0);cx.lineTo(cx0+R,cy0);cx.moveTo(cx0,cy0-R);cx.lineTo(cx0,cy0+R);cx.stroke();
+ // direction arrows (recycling-style) at go time
+ const hz=S.hz[k];
+ if(hz&&hz.dir&&(S.phase==='line-up'||(S.phase==='chase'&&n-S.goT<1500))){cx.strokeStyle='rgba(255,213,74,.8)';cx.lineWidth=6;for(let j=0;j<3;j++){const a0=j*TAU/3,a1=a0+hz.dir*1.4;cx.beginPath();cx.arc(cx0,cy0,R*0.78,Math.min(a0,a1),Math.max(a0,a1));cx.stroke();
+   const ae=a1;const ex=cx0+Math.cos(ae)*R*0.78,ey=cy0+Math.sin(ae)*R*0.78;const ta=ae+hz.dir*Math.PI/2;cx.beginPath();cx.moveTo(ex+Math.cos(ta)*16,ey+Math.sin(ta)*16);cx.lineTo(ex+Math.cos(ta-2.4)*16,ey+Math.sin(ta-2.4)*16);cx.lineTo(ex+Math.cos(ta+2.4)*16,ey+Math.sin(ta+2.4)*16);cx.closePath();cx.fillStyle='rgba(255,213,74,.8)';cx.fill();}}
+ // straight-line guide
+ if(S.line[k]!=null){const a=S.line[k]*Math.PI/180;cx.strokeStyle='rgba(201,181,106,.8)';cx.setLineDash([8,8]);cx.lineWidth=3;cx.beginPath();cx.moveTo(cx0,cy0);cx.lineTo(cx0+Math.sin(a)*R*0.92,cy0-Math.cos(a)*R*0.92);cx.stroke();cx.setLineDash([]);}
+ const sz=R*0.24;
+ // hold / reaction target = yellow dot only
+ const tg=S.target[k];
+ // Hazelnut (red) with the YELLOW target dot at center mass
+ if(hz){const hx=cx0+hz.x*R,hy=cy0+hz.y*R;const ang=hz.dir!=null?(hz.a+hz.dir*Math.PI/2):Math.atan2(hz.y,hz.x);S.hzStride[k]+=dt/180;
+  drawSquirrel(hx,hy,sz,SPC.red,ang,S.hzStride[k]%1,S.phase==='chase'||S.phase==='line');
+  // yellow ring fills in the direction Hazelnut will run, while you hold dot on dot
+  if(S.phase==='line-up'&&S.ringFill>0){cx.strokeStyle='#ffea00';cx.lineWidth=7;cx.beginPath();const a0=-Math.PI/2;const d=hz.dir||1;cx.arc(hx,hy,R*0.11,a0,a0+d*S.ringFill*TAU,d<0);cx.stroke();}
+  }
+ // Chestnut (grey) = you, PINK dot at center mass
+ const me=S[k];const px=cx0+me.x*R,py=cy0+me.y*R;const pp=S.prevPos[k];const vx=me.x-pp.x,vy=me.y-pp.y;const sp=Math.hypot(vx,vy);
+ if(sp>0.004){const want=Math.atan2(vy,vx);let d=want-S.hdg[k];while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;S.hdg[k]+=d*Math.min(1,dt/90);}
+ S.stride[k]+=Math.min(0.12,sp*4);S.prevPos[k]={x:me.x,y:me.y};
+ drawSquirrel(px,py,sz,SPC.gray,S.hdg[k],S.stride[k]%1,sp>0.004);
+ // DOT ON DOT: Hazelnut's dot = big yellow ring (target), your dot = solid pink, both on top of everything
+ if(hz){const hx=cx0+hz.x*R,hy=cy0+hz.y*R;const on=act&&Math.hypot(me.x-hz.x,me.y-hz.y)<0.12;targetRing(hx,hy,R,on);}
+ if(tg){const tx=cx0+tg.x*R,ty=cy0+tg.y*R;targetRing(tx,ty,R*(1+0.1*Math.sin(n/130)),act&&Math.hypot(me.x-tg.x,me.y-tg.y)<0.12);}
+ hiDot(px,py,R*0.034,'#ff2fd6','#fff');
+ cx.fillStyle=act?'#ffd54a':'#7a8a6a';cx.font='bold '+Math.round(R*0.11)+'px Segoe UI';cx.textAlign='center';cx.fillText(k==='L'?'LEFT STICK':'RIGHT STICK',cx0,cy0-R*1.12);
+ cx.restore();}
+function draw(){const n=performance.now();const dt=Math.min(50,n-lastN);lastN=n;cx.clearRect(0,0,W,H);
+ const R=Math.min(W*0.2,H*0.42);arena('L',W*0.27,H*0.53,R,n,dt);arena('R',W*0.73,H*0.53,R,n,dt);
+ if(S.dot&&(S.phase==='chase'||S.phase==='line-up')){hiDot(W/2,H*0.53,R*0.06,'#ff2020','#fff');cx.fillStyle='#ff8080';cx.font='bold '+Math.round(R*0.08)+'px Segoe UI';cx.textAlign='center';cx.fillText('stare here',W/2,H*0.53+R*0.16);}
+ if(S.phase==='thumbs'){cx.fillStyle='#ffd54a';cx.font='bold '+Math.round(R*0.1)+'px Segoe UI';cx.textAlign='center';cx.fillText('⇠ flick both ⇢',W/2,H*0.53);}
+ $('big').textContent=S.big;$('big').style.color=S.bigColor;$('msg').textContent=S.msg;
+ $('st').textContent=(S.round>=0?'step '+Math.min(PLAN.length,S.round+1)+' of '+PLAN.length+' · ':'')+'reading '+S.rps+' times/s · '+(S.recording?'RECORDING':'standing by');
+ requestAnimationFrame(draw);}
+S.goT=0;const _go=sfx.go;sfx.go=()=>{S.goT=performance.now();_go();};
+requestAnimationFrame(draw);
+// ---------- setup ----------
+function drawSetup(){$('kind').innerHTML=Object.entries(KINDS).map(([k,v])=>'<span class="choice'+(KIND===k?' sel':'')+'" data-kind="'+k+'">'+v+'</span>').join('');
+ $('lay').innerHTML=Object.entries(LAYOUTS).map(([k,v])=>'<span class="choice'+(LAY===v?' sel':'')+'" data-k="'+k+'">'+v.label+'</span>').join('');
+ document.querySelectorAll('[data-kind]').forEach(el=>el.onclick=()=>{KIND=el.dataset.kind;localStorage.setItem('dvic_kind',KIND);drawSetup();});
+ document.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{LAY=LAYOUTS[el.dataset.k];localStorage.setItem('dvic_layout',el.dataset.k);drawSetup();});}
+drawSetup();
+$('fs').onclick=()=>{try{const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{$('fs').textContent='Full screen: press F11';});}catch(e){$('fs').textContent='Full screen: press F11';}};
+$('go').onclick=()=>{main();};
+window.CS_API={S,PLAN,main,metrics,logText,csv,drawCharts,showEnd};
+</script></body></html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DVIC Live — Squirrel Hunter XP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#14170f;--pan:#20261a;--ln:#2f3726;--tx:#dfe5d0;--mu:#8f9a80;--go:#e8b04a;--gd:#3fbf4f;--bd:#e5533d;--bl:#5aa9e6}
+*{box-sizing:border-box}html{scroll-padding-top:80px}body{background:var(--bg);color:var(--tx);font:16px "Segoe UI",Arial;margin:0}
+#bar{position:sticky;top:0;z-index:9;background:#10130c;border-bottom:2px solid var(--ln);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bar h1{font-size:19px;color:var(--go);margin:0 10px 0 0}#sub{color:var(--mu);font-size:13px;flex:1;min-width:200px}
+.panic{font:bold 17px "Segoe UI";background:#8b2e2e;color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px}nav button{font:bold 15px "Segoe UI";background:#2a3222;color:var(--tx);border:2px solid var(--ln);border-radius:9px;padding:8px 14px;cursor:pointer}
+nav button.on{border-color:var(--go);background:#3b4a24}
+.banner{margin:8px 14px;padding:10px;border-radius:12px;font:bold 24px "Segoe UI";text-align:center;color:#14170f}
+.warn{margin:6px 14px;padding:10px 14px;border-radius:10px;background:#4a3a12;color:#ffe08a;font-weight:700}
+.view{display:none;padding:0 14px 30px}.view.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.card{background:var(--pan);border-radius:12px;padding:12px;border:3px solid var(--ln)}.card h2{margin:0 0 8px;font-size:17px}.game{border-color:var(--go)}
+.card.lit{border-color:var(--bl);box-shadow:0 0 14px var(--bl)}
+.btns{display:flex;flex-wrap:wrap;gap:5px}.b{padding:5px 8px;border-radius:6px;background:#3a4130;font:bold 13px "Segoe UI";position:relative}
+.pr{background:var(--go);color:#14170f}.hl{outline:3px solid #ffd54a}.hy{box-shadow:0 0 0 3px #e0b000 inset}
+.ax{display:flex;align-items:center;gap:8px;margin:4px 0}.ax span{width:34px;font-weight:bold;font-size:13px}
+.barx{position:relative;flex:1;height:14px;background:#3a4130;border-radius:4px;overflow:hidden}
+.fill{position:absolute;top:0;bottom:0;background:var(--go)}.mid{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#14170f}
+.light{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+button.s,select,input{font:15px "Segoe UI";border-radius:8px;border:2px solid var(--ln);background:#2a3222;color:var(--tx);padding:7px 10px}
+button.s{cursor:pointer;font-weight:700}button.s.go{background:#3f6a24;border-color:#5c8a35}button.s.red{background:#6a2a24}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0}.note{color:var(--mu);font-size:13px}
+.choice{display:inline-block;margin:4px;padding:9px 14px;border-radius:10px;background:#2c3a2c;border:3px solid #3e4e3e;cursor:pointer;font-weight:700}
+.choice.sel{border-color:var(--go);background:#3b4a24}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--ln);padding:6px;text-align:left;font-size:14px}
+canvas{background:#1a2015;border-radius:10px}
+.eye{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.eye div{background:#1a2015;border:3px solid var(--ln);border-radius:10px;padding:8px;text-align:center;cursor:pointer}.eye div:hover{border-color:var(--go)}
+a{color:#8fc8ff}
+</style></head><body>
+<div id="bar"><h1>DVIC v1.0</h1><div id="sub">connecting…</div><button class="panic" onclick="post('/panic',{})">RELEASE EVERYTHING (panic)</button></div>
+<div id="banner" class="banner"></div>
+<div id="warns"></div>
+<div id="setupq" class="warn" style="display:none"></div>
+<nav id="nav"></nav>
+
+<section class="view" id="v-live"><div class="grid" id="liveGrid"></div></section>
+
+<section class="view" id="v-test">
+ <div class="note" style="margin:6px 0">CONTROLLER TEST VIEW — raw buttons and sticks of every controller, no remapping, with YOUR printed names. Press any button: that controller's card lights up (find it). Health lights: yellow ring = a button that keeps double-pressing or flickering (worn button?).</div>
+ <div class="grid" id="testGrid"></div>
+ <h2 style="color:var(--go)">Helper view — stick radar (last 3 seconds)</h2>
+ <div class="note">Each controller's stick as a trail, plus what the game gets (gold). For two people on one stick: watch the player's wobble, the helper's push, and the result.</div>
+ <div class="row"><label>Stick: <select id="radarStick"><option value="L">left sticks (LX/LY)</option><option value="R">right sticks (RX/RY)</option></select></label></div>
+ <canvas id="radar" width="520" height="520"></canvas>
+</section>
+
+<section class="view" id="v-setup">
+ <h2 style="color:var(--go)">Setup — click to map (no typing)</h2>
+ <div class="card" style="max-width:900px">
+  <div id="mapStep"></div>
+ </div>
+ <h3>Your rules</h3><div id="rules"></div>
+</section>
+
+<section class="view" id="v-settings"><div id="settingsBody"></div></section>
+<section class="view" id="v-voice"><div id="voiceBody"></div></section>
+<section class="view" id="v-tests">
+ <h2 style="color:var(--go)">Check-up tests</h2>
+ <div class="note">Both tests read the controller straight from Chrome at full speed (they work even without DVIC: the same files are in the "DVIC Web Tests" folder). Opened from here, your results are also saved in DVIC's "Test results" folder.</div>
+ <div class="row"><a class="choice" href="/tests/chase.html" target="_blank">🐿 CHASE THE SQUIRREL (sticks)</a><a class="choice" href="/tests/doubletap.html" target="_blank">🌰 DOUBLE-TAP TEST (buttons)</a></div>
+ <h3>Saved results</h3><div id="results" class="note">—</div>
+</section>
+<section class="view" id="v-about"><div id="aboutBody"></div></section>
+
+<script>
+"use strict";
+{
+const B=["A","B","X","Y","LB","RB","BACK","START","GUIDE","LS","RS","DUP","DDOWN","DLEFT","DRIGHT"],AX=["LX","LY","RX","RY","LT","RT"];
+// printed names per controller style (his rule: use what is PRINTED on the device; program names only for the game card)
+const PR={nin:{A:"B",B:"A",X:"Y",Y:"X",LB:"L",RB:"R",LT:"ZL",RT:"ZR",BACK:"select (−)",START:"start (+)",GUIDE:"home"},
+ xbox:{A:"A",B:"B",X:"X",Y:"Y",LB:"LB",RB:"RB",LT:"LT",RT:"RT",BACK:"view",START:"menu",GUIDE:"Xbox"},
+ ps:{A:"✕",B:"○",X:"□",Y:"△",LB:"L1",RB:"R1",LT:"L2",RT:"R2",BACK:"create",START:"options",GUIDE:"PS"}};
+const COMMON={LS:"left stick press",RS:"right stick press",DUP:"d-pad up",DDOWN:"d-pad down",DLEFT:"d-pad left",DRIGHT:"d-pad right",LX:"left stick ←→",LY:"left stick ↑↓",RX:"right stick ←→",RY:"right stick ↑↓"};
+const pn=(lay,k)=>(PR[lay]||PR.xbox)[k]||COMMON[k]||k;
+const LAYN={nin:"B on the bottom (8BitDo / Nintendo)",xbox:"A on the bottom (Xbox)",ps:"✕ on the bottom (PlayStation)"};
+const $=id=>document.getElementById(id);
+const put=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h;}};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+window.post=(u,d)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).catch(()=>{});
+const api=window.api=(n,d)=>post("/api/"+n,d);   // global: the page's buttons call it
+let S=null,view=location.hash.slice(1)||"live";
+const VIEWS=[["live","LIVE (game view)"],["test","CONTROLLER TEST VIEW"],["setup","SETUP (click to map)"],["settings","SETTINGS + FIXERS"],["voice","VOICE"],["tests","CHECK-UP TESTS"],["about","ABOUT"]];
+function nav(){$("nav").innerHTML=VIEWS.map(([k,t])=>'<button class="'+(k===view?"on":"")+'" data-v="'+k+'">'+t+'</button>').join("");
+ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;location.hash=view;nav();show();});}
+function show(){VIEWS.forEach(([k])=>$("v-"+k).classList.toggle("on",k===view));if(view==="settings")drawSettings(true);if(view==="voice")drawVoice(true);if(view==="setup")drawSetup();if(view==="about")drawAbout();if(view==="tests")loadResults();}
+// ---------- cards
+function card(title,btn,ax,cls,lay,game,health){let h='<div class="card '+cls+'"><h2>'+title+'</h2><div class="btns">';
+ for(const b of B){const hh=health&&health[b];const worn=hh&&(hh.double_presses+hh.flickers>=5);h+='<div class="b '+(btn[b]?"pr":"")+(worn?" hy":"")+'" title="'+(hh?("double presses caught "+hh.double_presses+", flickers "+hh.flickers+", quick taps saved "+hh.quick_taps):"")+'">'+esc(game?b:pn(lay,b))+'</div>';}
+ h+='</div>';for(const a of AX){const v=ax[a]||0,trig=(a=="LT"||a=="RT");let l,w;if(trig){l=0;w=v*100}else{l=v<0?50+v*50:50;w=Math.abs(v)*50}
+  h+='<div class="ax"><span>'+esc(game?a:(trig?pn(lay,a):a))+'</span><div class="barx">'+(trig?"":'<div class="mid"></div>')+'<div class="fill" style="left:'+l+'%;width:'+w+'%"></div></div><span style="width:46px">'+v.toFixed(2)+'</span></div>';}
+ return h+'</div>';}
+let lastBeat=null,lastChange=Date.now(),prevBtn={},litUntil={};
+const trails={};
+async function tick(){try{S=await (await fetch("/state")).json();
+ if(S.beat!==lastBeat){lastBeat=S.beat;lastChange=Date.now();}
+ $("sub").textContent="Profile: "+S.profile+" · Output: "+S.output+" · Same press: "+S.same_press+" · Voice: "+S.voice.status+(S.voice.muted?" (MIC OFF)":"")+" · "+S.time;
+ const bn=$("banner");
+ if(S.toggles.length){bn.textContent="TOGGLE ON: "+S.toggles.join(" · ");bn.style.background="#e8b04a";}
+ else if(S.layers.length){bn.textContent=S.layers.join(" + ")+" ON";bn.style.background="#e8b04a";}
+ else{bn.textContent="NORMAL LAYER";bn.style.background="#6b8e23";}
+ let w="";S.warnings.forEach(x=>w+='<div class="warn">⚠ '+esc(x)+'</div>');
+ if(S.hide)w+='<div class="warn" style="background:#22351a;color:#cfe">'+esc(S.hide)+'</div>';
+ for(const [k,v] of Object.entries(S.confirming||{}))w+='<div class="warn">HOLD TO CONFIRM '+esc(k)+': '+Math.round(v*100)+'%</div>';
+ const ig=(S.settings.drift_ignore||[]);
+ for(const [slot,side,rest,auto] of S.drift){const key=slot+side;if(ig.includes(key))continue;const d=S.devices.find(d=>d.slot===slot);
+  w+='<div class="warn">DRIFT '+(auto?"FIXED QUIETLY":"SPOTTED")+': '+esc(d?d.name:"slot "+slot)+' '+side+' stick rests at '+Math.round(rest*100)+'% off center'+(auto?' — dead zone raised to '+Math.round(auto*100)+'%':'')+'. <button class="s go" onclick="wizard(\''+slot+'\',\''+side+'\')">FIX IT PROPERLY</button> <button class="s" onclick="api(\'settings\',{set:{drift_ignore:'+esc(JSON.stringify(ig.concat([key])))+'}})">DON\'T ASK AGAIN</button></div>';}
+ if(S.msg)w+='<div class="warn" style="background:#22351a;color:#cfe">'+esc(S.msg)+' <button class="s" onclick="api(\'clear-msg\',{})">OK</button></div>';
+ put($("warns"),w);
+ // first-run setup question (#22)
+ const q=$("setupq");if(!S.settings.setup_answer){q.style.display="block";put(q,'Quick question (once): <b>Do you have a disability or any trouble with controls?</b> <button class="s go" onclick="api(\'settings\',{set:{setup_answer:\'yes\'}})">YES — set me up</button> <button class="s" onclick="api(\'settings\',{set:{setup_answer:\'no\',heads_up:true}})">NO — just here for two or more controllers or options (heads-up ON)</button> <button class="s" onclick="api(\'settings\',{set:{setup_answer:\'no\',heads_up:false}})">NO, and no heads-up</button>');}else q.style.display="none";
+ // find it: a card lights for 1.5 s when you press any button on it
+ for(const d of S.devices){const any=Object.values(d.buttons).some(Boolean)||Object.values(d.axes).some(v=>Math.abs(v)>0.5);if(any)litUntil[d.slot]=Date.now()+1500;}
+ if(view==="live"){let g=card("WHAT THE GAME SEES (Xbox names)",S.out.buttons,S.out.axes,"game","xbox",true);
+  for(const d of S.devices)g+=card('<span class="light" style="background:#3fbf4f"></span>Slot '+d.slot+': '+esc(d.name),d.buttons,d.axes,(litUntil[d.slot]>Date.now()?"lit":""),d.printed);
+  if(!S.devices.length)g+='<div class="card"><h2><span class="light" style="background:#f2c94c"></span>No controllers yet — plug one in</h2></div>';
+  put($("liveGrid"),g);}
+ if(view==="test"){let g="";for(const d of S.devices){const nm='<span class="light" style="background:#3fbf4f"></span>Slot '+d.slot+': <span style="text-decoration:underline dotted;cursor:pointer" data-rn="'+d.slot+'" title="click to rename">'+esc(d.name)+'</span> <span class="note">('+esc(d.windows_name)+' · '+esc(LAYN[d.printed]||"")+')</span>';
+   g+=card(nm,d.buttons,d.axes,(litUntil[d.slot]>Date.now()?"lit":""),d.printed,false,(S.health||{})[d.slot]);}
+  if(!S.devices.length)g='<div class="card"><h2>No controllers yet — plug one in</h2></div>';put($("testGrid"),g);drawRadar();}
+ if(view==="voice")drawVoice(false);
+ if(view==="setup")setupTick();
+ if(wiz)wizTick();
+ if(Date.now()-lastChange>2000){bn.textContent="FROZEN — DVIC stopped reading controllers. Close it and start it again.";bn.style.background="#e5533d";}
+ }catch(e){$("banner").textContent="PROGRAM NOT RUNNING — start DVIC (Run DVIC.bat)";$("banner").style.background="#e5533d";}
+ setTimeout(tick,50);}
+tick();
+window.rename=slot=>{const d=S.devices.find(d=>d.slot===slot);openRename(slot,d?d.name:"");};
+function openRename(slot,cur){const box=document.createElement("div");box.className="warn";box.style.position="fixed";box.style.top="90px";box.style.left="50%";box.style.transform="translateX(-50%)";box.style.zIndex=20;
+ box.innerHTML='Name for slot '+slot+': <input id="rn" value="'+esc(cur)+'" maxlength="40"> <button class="s go" id="rnok">SAVE</button> <button class="s" id="rnx">CANCEL</button>';document.body.appendChild(box);$("rn").focus();
+ $("rnok").onclick=()=>{api("name",{slot,name:$("rn").value});box.remove();};$("rnx").onclick=()=>box.remove();}
+// ---------- helper view radar
+function drawRadar(){const cv=$("radar"),c=cv.getContext("2d");const W=cv.width,R=W/2-20;const st=$("radarStick").value;const ax=st==="L"?["LX","LY"]:["RX","RY"];
+ const now=Date.now();const add=(k,x,y)=>{(trails[k]=trails[k]||[]).push([now,x,y]);trails[k]=trails[k].filter(p=>now-p[0]<3000);};
+ S.devices.forEach(d=>add("d"+d.slot,d.axes[ax[0]]||0,d.axes[ax[1]]||0));add("game",S.out.axes[ax[0]],S.out.axes[ax[1]]);
+ c.clearRect(0,0,W,W);c.strokeStyle="#3a4130";c.lineWidth=2;c.beginPath();c.arc(W/2,W/2,R,0,7);c.stroke();c.beginPath();c.arc(W/2,W/2,R/2,0,7);c.stroke();
+ const cols=["#5aa9e6","#e76624","#a982e0","#53c556","#ff6fb0","#7fd8d8"];let i=0;
+ for(const [k,pts] of Object.entries(trails)){if(k!=="game"&&!S.devices.find(d=>"d"+d.slot===k))continue;const col=k==="game"?"#e8b04a":cols[i++%cols.length];c.strokeStyle=col;c.lineWidth=k==="game"?4:2;c.beginPath();
+  pts.forEach((p,j)=>{const x=W/2+p[1]*R,y=W/2+p[2]*R;j?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();const l=pts[pts.length-1];if(l){c.fillStyle=col;c.beginPath();c.arc(W/2+l[1]*R,W/2+l[2]*R,7,0,7);c.fill();
+   c.font="bold 13px Segoe UI";c.fillText(k==="game"?"GAME":("slot "+k.slice(1)),W/2+l[1]*R+10,W/2+l[2]*R-8);}}}
+// ---------- SETUP: click to map
+let map={step:1};
+function rawSnap(){const o={};(S?S.devices:[]).forEach(d=>{B.forEach(b=>o[d.slot+":"+b]=!!d.buttons[b]);AX.forEach(a=>o[d.slot+":"+a]=d.axes[a]||0);});return o;}
+function drawSetup(){map={step:1,base:rawSnap()};renderMap();drawRules();}
+window.drawSetup=drawSetup;
+function setupTick(){if(map.step!==1||!S)return;const now=rawSnap();for(const [k,v] of Object.entries(now)){const b=map.base[k];if(typeof v==="boolean"?(v&&!b):(Math.abs(v)>0.6&&Math.abs(b||0)<0.3)){const [slot,inp]=k.split(":");const d=S.devices.find(d=>d.slot===slot);map={step:2,slot,inp,name:(d?d.name:"slot "+slot)+" "+pn(d?d.printed:"xbox",inp),layer:"base",mode:"normal"};renderMap();return;}}}
+function renderMap(){const el=$("mapStep");
+ if(map.step===1){el.innerHTML='<h3>Step 1 of 3: press the button (or push the stick / trigger) you want to use</h3><div class="note">Any controller. It shows up here by itself.</div>';return;}
+ if(map.step===2){let h='<h3>Step 2 of 3: you pressed <span style="color:var(--go)">'+esc(map.name)+'</span>. What should the game get?</h3><div class="note">Game buttons use Xbox names (the game sees an Xbox pad).</div><div>';
+  const GN={BACK:"BACK (view)",START:"START (menu)",GUIDE:"GUIDE (Xbox)",LS:"LS (left stick press)",RS:"RS (right stick press)",DUP:"d-pad up",DDOWN:"d-pad down",DLEFT:"d-pad left",DRIGHT:"d-pad right",LX:"left stick ←→",LY:"left stick ↑↓",RX:"right stick ←→",RY:"right stick ↑↓",LT:"LT (left trigger)",RT:"RT (right trigger)",LB:"LB (left bumper)",RB:"RB (right bumper)"};
+  for(const o of B.concat(AX))h+='<span class="choice" data-o="'+o+'">'+(GN[o]||o)+'</span>';h+='<span class="choice" data-o="none">NOTHING (block it)</span><span class="choice" data-o="tdh">TAP / DOUBLE / HOLD (3 jobs)</span><span class="choice" data-o="say">SAY A PHRASE</span><span class="choice" data-o="key">PRESS KEYS</span><span class="choice" data-o="run">RUN A PROGRAM</span></div><div class="row"><button class="s" onclick="drawSetup()">START OVER</button></div>';
+  el.innerHTML=h;el.querySelectorAll("[data-o]").forEach(x=>x.onclick=()=>{map.to=x.dataset.o;map.step=3;renderMap();});return;}
+ const layers=["base"].concat(((S.prof.shifts)||[]).map(s=>s.name));
+ let h='<h3>Step 3 of 3: '+esc(map.name)+' → <span style="color:var(--go)">'+esc(map.to)+'</span></h3>';
+ if(["say","key","run"].includes(map.to))h+='<div class="row">'+({say:"Phrase to say",key:"Keys (like ctrl+s)",run:"Program (like notepad)"})[map.to]+': <input id="mapText" style="min-width:320px"></div>';
+ else if(map.to==="tdh")h+='<div class="row">Tap = <select id="tdT">'+opts()+'</select> Double tap = <select id="tdD">'+opts()+'</select> Hold (0.5 s) = <select id="tdH">'+opts()+'</select></div><div class="note">Double-tap window 0.25 s, hold 0.5 s (your test: your doubles are 0.14–0.21 s apart).</div>';
+ else if(map.to!=="none")h+='<div class="row">How: '+["normal","toggle","turbo","confirm"].map(m=>'<span class="choice'+(map.mode===m?" sel":"")+'" data-m="'+m+'">'+({normal:"NORMAL",toggle:"TOGGLE (tap on / tap off)",turbo:"TURBO (repeats while held)",confirm:"HOLD 1 s TO CONFIRM (quit / menu)"})[m]+'</span>').join("")+'</div>';
+ h+='<div class="row">Layer: '+layers.map(l=>'<span class="choice'+(map.layer===l?" sel":"")+'" data-l="'+esc(l)+'">'+esc(l==="base"?"NORMAL":l)+'</span>').join("")+'</div><div class="row"><button class="s go" id="mapSave">SAVE</button><button class="s" onclick="drawSetup()">START OVER</button></div>';
+ el.innerHTML=h;el.querySelectorAll("[data-m]").forEach(x=>x.onclick=()=>{map.mode=x.dataset.m;renderMap();});el.querySelectorAll("[data-l]").forEach(x=>x.onclick=()=>{map.layer=x.dataset.l;renderMap();});
+ $("mapSave").onclick=()=>{const r={from:[map.slot,map.inp]};
+  if(map.to==="say")r.action={type:"say",text:$("mapText").value};else if(map.to==="key")r.action={type:"key",keys:$("mapText").value};else if(map.to==="run")r.action={type:"run",command:$("mapText").value};
+  else if(map.to==="tdh"){for(const [k,id] of [["tap","tdT"],["double","tdD"],["hold","tdH"]]){const v=$(id).value;if(v)r[k]=v;}}
+  else{r.to=map.to;if(map.mode==="toggle")r.mode="toggle";if(map.mode==="turbo"){r.mode="turbo";r.hz=10;}if(map.mode==="confirm")r.confirm=1.0;}
+  api("map",{rule:r,layer:map.layer});setTimeout(()=>{drawSetup();},300);};}
+function opts(){return '<option value="">—</option>'+B.map(b=>'<option>'+b+'</option>').join("");}
+function drawRules(){if(!S){setTimeout(drawRules,300);return;}const L=S.prof.layers||{};let h='<table><tr><th>Layer</th><th>From</th><th>Does</th><th></th></tr>';
+ for(const [layer,rules] of Object.entries(L))for(const r of rules){const d=S.devices.find(d=>d.slot===String(r.from[0]));const does=r.action?(r.action.type+": "+(r.action.text||r.action.keys||r.action.command)):r.tap||r.double||r.hold?("tap "+(r.tap||"—")+" / double "+(r.double||"—")+" / hold "+(r.hold||"—")):(r.to+(r.mode?" ("+r.mode+")":"")+(r.confirm?" (hold "+r.confirm+" s)":""));
+  h+='<tr><td>'+esc(layer==="base"?"NORMAL":layer)+'</td><td>slot '+esc(r.from[0])+' '+esc(pn(d?d.printed:"xbox",r.from[1]))+'</td><td>'+esc(does)+'</td><td><button class="s red" data-del=\''+esc(JSON.stringify({from:r.from,layer}))+'\'>DELETE</button></td></tr>';}
+ $("rules").innerHTML=h+'</table>';document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{api("unmap",JSON.parse(b.dataset.del));setTimeout(drawRules,400);});}
+// ---------- SETTINGS (per controller + two people)
+let picker=null;
+function drawSettings(full){if(!S){setTimeout(()=>drawSettings(true),300);return;}if(!full)return;const P=S.prof;let h='<h2 style="color:var(--go)">Settings + problem fixers</h2><div class="note">Everything saves to your profile right away (a backup copy is kept: '+esc(S.profile)+'.backup). Not medical advice, just settings.</div>';
+ for(const d of S.devices){const c=(P.devices||{})[d.slot]||{};const L=c.left||{},R=c.right||{};
+  h+='<div class="card" style="margin:10px 0"><h2>Slot '+d.slot+': '+esc(d.name)+'</h2>'+
+  '<div class="row">Printed letters: '+Object.entries(LAYN).map(([k,v])=>'<span class="choice'+(d.printed===k?" sel":"")+'" onclick="api(\'printed\',{slot:\''+d.slot+'\',printed:\''+k+'\'})">'+v+'</span>').join("")+'</div>'+
+  '<div class="row"><label><input type="checkbox" '+(c.printed_to_game?"checked":"")+' onchange="ds(\''+d.slot+'\',{printed_to_game:this.checked})"> Use the PRINTED letters for the game (printed B = game B) — fix 2</label></div>'+
+  '<div class="row"><b>Buttons:</b> '+
+  chk(d.slot,"bounce_ms",80,c,"Double-press fix 80 ms")+chk(d.slot,"flicker_ms",15,c,"Flicker fix 15 ms")+chk(d.slot,"stretch_ms",80,c,"Missed-tap fix 80 ms")+'</div>'+
+  '<div class="row"><b>Sticks:</b> left curve <b>'+esc(L.curve||"straight")+'</b> <button class="s" onclick="pick(\''+d.slot+'\',\'left\')">PICK LEFT CURVE (eye exam)</button> right curve <b>'+esc(R.curve||"straight")+'</b> <button class="s" onclick="pick(\''+d.slot+'\',\'right\')">PICK RIGHT CURVE</button></div>'+
+  '<div class="row">Dead zone (middle): left <input type="number" min="0" max="40" step="1" value="'+Math.round((L.inner??0.12)*100)+'" onchange="st(\''+d.slot+'\',\'left\',{inner:this.value/100})" style="width:70px">% right <input type="number" min="0" max="40" value="'+Math.round((R.inner??0.12)*100)+'" onchange="st(\''+d.slot+'\',\'right\',{inner:this.value/100})" style="width:70px">% · Full push at: left <input type="number" min="50" max="100" value="'+Math.round((L.outer??1)*100)+'" onchange="st(\''+d.slot+'\',\'left\',{outer:this.value/100})" style="width:70px">% right <input type="number" min="50" max="100" value="'+Math.round((R.outer??1)*100)+'" onchange="st(\''+d.slot+'\',\'right\',{outer:this.value/100})" style="width:70px">%</div>'+
+  '<div class="row">Anti-wobble smoothing: left <input type="number" min="0" max="200" step="10" value="'+(L.smooth_ms||0)+'" onchange="st(\''+d.slot+'\',\'left\',{smooth_ms:+this.value})" style="width:70px"> ms right <input type="number" min="0" max="200" step="10" value="'+(R.smooth_ms||0)+'" onchange="st(\''+d.slot+'\',\'right\',{smooth_ms:+this.value})" style="width:70px"> ms <span class="note">(0 = off; 40–80 ms steadies a shaky aim, more = laggy)</span></div>'+
+  '<div class="row">Mirror filter (the resting stick ignores small moves while the other one works): <select onchange="ds(\''+d.slot+'\',{mirror:+this.value})">'+[0,0.1,0.2,0.3].map(v=>'<option value="'+v+'" '+((c.mirror||0)==v?"selected":"")+'>'+(v?Math.round(v*100)+'%':'OFF')+'</option>').join("")+'</select> <span class="note">your profile: 20% (off by default)</span></div>'+
+  '<div class="row"><label><input type="checkbox" '+((L.drift_fix&&R.drift_fix)?"checked":"")+' onchange="st(\''+d.slot+'\',\'left\',{drift_fix:this.checked});st(\''+d.slot+'\',\'right\',{drift_fix:this.checked})"> Quiet drift fix (raises the dead zone by itself if a stick rests off center)</label></div></div>';}
+ if(!S.devices.length)h+='<div class="card">Plug in a controller to see its settings.</div>';
+ const sa=P.smooth_assist||{};const wd=P.watchdog||{};
+ h+='<div class="card" style="margin:10px 0"><h2>Two people on one controller (same press)</h2><div class="row">'+[["last_wins","LAST MOVER WINS"],["smooth","SMOOTH ASSIST (helper eases in)"],["assist","ADD BOTH"],["override:2","HELPER (slot 2) OVERRIDES"]].map(([k,t])=>'<span class="choice'+(P.same_press===k?" sel":"")+'" onclick="gs({same_press:\''+k+'\'})">'+t+'</span>').join("")+'</div>'+
+  '<div class="row">Smooth Assist: player slot <input type="number" min="1" max="10" value="'+esc(sa.player||1)+'" style="width:60px" onchange="gs({smooth_assist:Object.assign('+esc(JSON.stringify(sa))+',{player:this.value})})"> helper strength <input type="number" min="10" max="100" step="10" value="'+Math.round((sa.strength??0.5)*100)+'" style="width:70px" onchange="gs({smooth_assist:Object.assign('+esc(JSON.stringify(sa))+',{strength:this.value/100})})">% ease in <input type="number" min="0.1" max="2" step="0.1" value="'+(sa.ease_in??0.4)+'" style="width:70px" onchange="gs({smooth_assist:Object.assign('+esc(JSON.stringify(sa))+',{ease_in:+this.value})})"> s</div>'+
+  '<div class="row">Last mover needs a REAL move of <input type="number" min="2" max="40" value="'+Math.round((P.takeover??0.18)*100)+'" style="width:70px" onchange="gs({takeover:this.value/100})">% (wobble never steals the stick — fix 10)</div></div>'+
+  '<div class="card" style="margin:10px 0"><h2>Safety</h2><div class="row">Stuck-button watchdog: warn at <input type="number" min="0" max="60" value="'+(wd.warn??8)+'" style="width:60px" onchange="gs({watchdog:Object.assign('+esc(JSON.stringify(wd))+',{warn:+this.value})})"> s, let go at <input type="number" min="0" max="120" value="'+(wd.release??10)+'" style="width:60px" onchange="gs({watchdog:Object.assign('+esc(JSON.stringify(wd))+',{release:+this.value})})"> s <span class="note">(0 = off)</span></div>'+
+  '<div class="row">Trigger dead zone: <input type="number" min="0" max="30" value="'+Math.round((P.trigger_deadzone??0.1)*100)+'" style="width:60px" onchange="gs({trigger_deadzone:this.value/100})">% <span class="note">(fix 1: small trigger amounts no longer leak through)</span></div>'+
+  '<div class="row note">HOME (back to normal: shifts and toggles off) = '+esc(JSON.stringify(P.home))+' — hold both 1 s. Steam grabs the home button, so the default is select + start (fix 9).</div></div>';
+ $("settingsBody").innerHTML=h;if(picker)drawPicker();}
+window.ds=(slot,set)=>{api("device-settings",{slot,set});setTimeout(()=>drawSettings(true),400);};
+window.st=(slot,side,v)=>{api("device-settings",{slot,set:{[side]:v}});setTimeout(()=>drawSettings(true),400);};
+window.gs=set=>{api("global-settings",{set});setTimeout(()=>drawSettings(true),400);};
+function chk(slot,k,v,c,label){return '<label style="margin-right:12px"><input type="checkbox" '+(c[k]?"checked":"")+' onchange="ds(\''+slot+'\',{'+k+':this.checked?'+v+':null})"> '+label+'</label>';}
+// eye-exam curve picker: 4 side by side, then 1 vs 1
+const SH=["straight","gentle","aggressive","s-curve"];
+function curve(m,shape,s){const k=1+2*Math.max(0,Math.min(1,s));if(shape==="gentle")return m**k;if(shape==="aggressive")return 1-(1-m)**k;if(shape==="s-curve")return m<0.5?0.5*(2*m)**k:1-0.5*(2*(1-m))**k;return m;}
+window.pick=(slot,side)=>{picker={slot,side,stage:4,shape:null,lo:0,hi:1,s:0.5,round:0,hist:[]};drawSettings(true);};
+function cand(){if(picker.stage===4)return SH.map(s=>({shape:s,s:0.5}));const a=Math.max(0,picker.s-0.25/(picker.round+1)),b=Math.min(1,picker.s+0.25/(picker.round+1));return [{shape:picker.shape,s:a},{shape:picker.shape,s:b}];}
+function drawPicker(){const box=document.createElement("div");box.className="card";box.id="pickBox";box.style.borderColor="var(--go)";
+ box.innerHTML='<h2>Eye exam — '+(picker.stage===4?'which curve feels best? (move the '+picker.side+' stick and watch the dots)':'better: 1 or 2? (round '+(picker.round+1)+' of 3)')+'</h2><div class="eye" id="eyes"></div><div class="row"><button class="s" id="pkSame">SAME (keep what I have)</button><button class="s" id="pkUndo">UNDO</button><button class="s red" id="pkX">CLOSE</button></div>';
+ $("settingsBody").prepend(box);const cs=cand();$("eyes").innerHTML=cs.map((c,i)=>'<div data-i="'+i+'"><canvas width="180" height="180"></canvas><div><b>'+(picker.stage===4?c.shape.toUpperCase():(i+1)+'. '+(i?'stronger':'softer'))+'</b></div><div class="note">THIS ONE</div></div>').join("");
+ document.querySelectorAll("#eyes>div").forEach(el=>el.onclick=()=>{const c=cs[+el.dataset.i];picker.hist.push(JSON.stringify(picker));
+  if(picker.stage===4){picker.shape=c.shape;if(c.shape==="straight"){save();return;}picker.stage=2;picker.s=0.5;}else{picker.s=c.s;picker.round++;if(picker.round>=3){save();return;}}drawSettings(true);});
+ $("pkSame").onclick=()=>{picker=null;drawSettings(true);};$("pkUndo").onclick=()=>{const h=picker.hist.pop();if(h){const hh=picker.hist;picker=JSON.parse(h);picker.hist=hh;}drawSettings(true);};$("pkX").onclick=()=>{picker=null;drawSettings(true);};
+ function save(){st(picker.slot,picker.side,{curve:picker.shape,strength:+picker.s.toFixed(2)});picker=null;}
+ animPick(cs);}
+function animPick(cs){if(!picker||!$("eyes"))return;const d=S.devices.find(d=>d.slot===picker.slot);const ax=picker.side==="left"?["LX","LY"]:["RX","RY"];const x=d?d.axes[ax[0]]||0:0,y=d?d.axes[ax[1]]||0:0;const m=Math.min(1,Math.hypot(x,y));
+ document.querySelectorAll("#eyes canvas").forEach((cv,i)=>{const c=cv.getContext("2d"),W=180,c0=cs[i];c.clearRect(0,0,W,W);c.strokeStyle="#3a4130";c.strokeRect(10,10,W-20,W-20);c.strokeStyle="#e8b04a";c.lineWidth=3;c.beginPath();
+  for(let k=0;k<=40;k++){const t=k/40;const px=10+t*(W-20),py=W-10-curve(t,c0.shape,c0.s)*(W-20);k?c.lineTo(px,py):c.moveTo(px,py);}c.stroke();
+  const out=curve(m,c0.shape,c0.s);c.fillStyle="#ff2fd6";c.beginPath();c.arc(10+m*(W-20),W-10-out*(W-20),7,0,7);c.fill();c.fillStyle="#dfe5d0";c.font="12px Segoe UI";c.fillText("stick "+Math.round(m*100)+"% → game "+Math.round(out*100)+"%",14,24);});
+ requestAnimationFrame(()=>animPick(cs));}
+// drift fix wizard: let go 3 s -> circles 3 times -> before/after -> save
+let wiz=null;
+window.wizard=(slot,side)=>{wiz={slot,side,step:1,t0:Date.now(),rest:[],max:0};const box=document.createElement("div");box.id="wizBox";box.className="warn";box.style.cssText="position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:30;min-width:520px;background:#20261a;border:3px solid #e8b04a;color:#dfe5d0";document.body.appendChild(box);};
+function wizTick(){const box=$("wizBox");const d=S.devices.find(d=>d.slot===wiz.slot);if(!d||!box)return;const ax=wiz.side==="left"?["LX","LY"]:["RX","RY"];const x=d.axes[ax[0]]||0,y=d.axes[ax[1]]||0,m=Math.hypot(x,y);const el=(Date.now()-wiz.t0)/1000;
+ if(wiz.step===1){wiz.rest.push(m);box.innerHTML='<h3>DRIFT FIX WIZARD — '+esc(d.name)+' '+wiz.side+' stick</h3><b>Step 1 of 3: let go of the stick. Hands off for 3 seconds.</b> ('+Math.max(0,3-el).toFixed(1)+' s)';if(el>3){wiz.step=2;wiz.t0=Date.now();}}
+ else if(wiz.step===2){wiz.max=Math.max(wiz.max,m);box.innerHTML='<h3>DRIFT FIX WIZARD</h3><b>Step 2 of 3: draw 3 slow circles, all the way out to the edge.</b> ('+Math.max(0,10-el).toFixed(0)+' s) furthest reach: '+Math.round(wiz.max*100)+'%';if(el>10){wiz.step=3;}}
+ else if(wiz.step===3){const rest=Math.max(...wiz.rest.slice(-60));wiz.inner=Math.min(0.3,+(rest+0.04).toFixed(2));wiz.outer=Math.max(0.6,Math.min(0.98,+(wiz.max*0.97).toFixed(2)));
+  box.innerHTML='<h3>DRIFT FIX WIZARD</h3><b>Step 3 of 3: before → after</b><br>Resting at '+Math.round(rest*100)+'% → dead zone '+Math.round(wiz.inner*100)+'% (the stick reads 0 when you let go)<br>Your full push reaches '+Math.round(wiz.max*100)+'% → full output at '+Math.round(wiz.outer*100)+'%<div class="row"><button class="s go" id="wzS">SAVE</button><button class="s" id="wzX">CANCEL</button></div>';wiz.step=4;
+  $("wzS").onclick=()=>{api("drift-fix",{slot:wiz.slot,side:wiz.side,inner:wiz.inner,outer:wiz.outer});box.remove();wiz=null;};$("wzX").onclick=()=>{box.remove();wiz=null;};}}
+// ---------- VOICE
+let vLast="";
+function drawVoice(full){if(!S)return;const V=S.voice,P=S.prof.voice||{};const key=JSON.stringify([V.status,V.muted,V.events,V.training,V.listening,V.confirm,P]);if(!full&&key===vLast)return;vLast=key;
+ let h='<h2 style="color:var(--go)">Voice commands (offline)</h2><div class="card"><div class="row"><b>Status:</b> '+esc(V.status)+' · <b>Listening now:</b> '+(V.listening?'<span style="color:#5f5">YES</span>':'no')+(V.confirm?' · <b style="color:#ffd54a">say CONFIRM to '+esc(V.confirm)+'</b>':'')+'</div>'+
+ '<div class="row"><button class="s '+(V.muted?'go':'red')+'" onclick="api(\'voice-mute\',{on:'+(!V.muted)+'})">'+(V.muted?'MIC ON':'MIC OFF (mute)')+'</button>'+
+ ' Listening: '+[["ptt","PUSH TO TALK (hold a button)"],["wake","WAKE WORD “"+esc(P.wake||"squirrel")+"”"],["always","ALWAYS"]].map(([k,t])=>'<span class="choice'+((P.mode||"ptt")===k?" sel":"")+'" onclick="api(\'voice-settings\',{set:{mode:\''+k+'\'}})">'+t+'</span>').join("")+'</div>'+
+ '<div class="note">Push-to-talk button: slot '+esc((P.ptt||[])[0])+' '+esc((P.ptt||[])[1])+' (never reaches the game). Mic: '+esc(P.mic||"Windows default")+' — in VR set "mic": "Oculus" in the profile. Runs on this PC only: nothing is saved or sent.</div></div>';
+ h+='<div class="card" style="margin-top:10px"><h2>Your commands</h2><table><tr><th>Say</th><th>Does</th><th>Confirm?</th><th>Your voice</th><th></th></tr>';
+ (P.commands||[]).forEach((c,i)=>{const learned=(V.learned||{})[c.say]||[];h+='<tr><td><b>'+esc(c.say)+'</b></td><td>'+esc(typeof c.do==="string"?c.do:JSON.stringify(c.do))+'</td><td>'+(c.confirm?'YES':'')+'</td><td class="note">'+(learned.length?'also hears: '+esc(learned.join(", ")):'—')+'</td><td><button class="s" onclick="api(\'voice-train\',{phrase:\''+esc(c.say)+'\'})">SAY IT 3 TIMES</button> <button class="s red" data-vdel="'+i+'">DELETE</button></td></tr>';});
+ h+='<tr><td class="note">built in</td><td colspan="4" class="note">panic · home · mic off</td></tr></table>'+
+ '<div class="row">New: say <input id="vSay" placeholder="reload"> does <select id="vKind"><option value="press">press</option><option value="hold">hold 2 s</option><option value="toggle">toggle</option><option value="key">keys</option><option value="say">say</option></select> <select id="vBtn">'+B.map(b=>'<option>'+b+'</option>').join("")+'</select> <input id="vText" placeholder="keys / phrase" style="width:140px"> <label><input type="checkbox" id="vConf"> needs CONFIRM</label> <button class="s go" id="vAdd">ADD</button></div></div>';
+ h+='<div class="card" style="margin-top:10px"><h2>Voice check (test view)</h2><div class="note">Heard (newest last). Chime = done · low "huh?" tone = not sure, nothing done.</div><table>'+(V.events||[]).map(e=>'<tr><td>'+esc(e.t)+'</td><td>"'+esc(e.heard)+'"</td><td><b>'+esc(e.result)+'</b></td></tr>').join("")+'</table>'+
+ '<div class="row">No mic handy? Type what you would say: <input id="vTry"> <button class="s" id="vTryB">TRY IT</button></div></div>';
+ $("voiceBody").innerHTML=h;
+ document.querySelectorAll("[data-vdel]").forEach(b=>b.onclick=()=>{const cmds=(P.commands||[]).slice();cmds.splice(+b.dataset.vdel,1);api("voice-settings",{set:{commands:cmds}});});
+ $("vAdd").onclick=()=>{const say=$("vSay").value.trim();if(!say)return;const k=$("vKind").value,b=$("vBtn").value,t=$("vText").value;let d;
+  if(k==="press")d={press:b};else if(k==="hold")d={hold:b,secs:2};else if(k==="toggle")d={toggle:b};else if(k==="key")d={action:{type:"key",keys:t}};else d={action:{type:"say",text:t}};
+  const cmds=(P.commands||[]).concat([{say,do:d,confirm:$("vConf").checked||undefined}]);api("voice-settings",{set:{commands:cmds}});};
+ $("vTryB").onclick=()=>api("voice-try",{text:$("vTry").value});}
+// ---------- TESTS
+function loadResults(){fetch("/api/results").then(r=>r.json()).then(l=>{$("results").innerHTML=l.length?l.map(n=>esc(n)).join("<br>"):"No saved results yet. Run a test from this page and they show up here (folder: Test results).";}).catch(()=>{});}
+// ---------- ABOUT
+function drawAbout(){$("aboutBody").innerHTML='<div class="card" style="max-width:900px"><h2 style="color:var(--go)">Why this exists</h2>'+
+ '<div class="note" style="color:#ffd54a">DRAFT — waiting for Squirrel Hunter XP\'s OK before it goes in for real.</div>'+
+ '<p>The Disabled Veterans Input Changer lets up to 10 controllers, switches, pedals and homemade buttons act as ONE controller, with any button swapped to any other — even in games that won\'t let you change the layout. It was built for disabled veterans, and for anyone who wants it or needs it.</p>'+
+ '<p>Squirrel Hunter XP is a retired Army vet. His own check-up tests showed what a lot of us live with: his thumbs each have a "good way" and a "hard way" around the circle, the hard way gets a lot worse when he\'s doing two things at once, and the thumb he isn\'t using sometimes moves along by itself. His buttons are clean and quick — his taps and double taps came out right every time. He likes using two controllers sometimes, like hitting a knee button to reload. DVIC is the tool he wanted: fix the controls, not the player.</p>'+
+ '<p>Inspired by Marine veteran Sean "Cpl Lefty" Kallis, an amputee adaptive gamer.</p>'+
+ '<h3>Credits</h3><p><a href="https://www.youtube.com/@SquirrelHunterXP" target="_blank">Squirrel Hunter XP</a> · Claude AI</p><p class="note">Not medical advice. It\'s XP, not MD.</p></div>';}
+$("testGrid").addEventListener("pointerdown",e=>{const t=e.target.closest("[data-rn]");if(t)rename(t.dataset.rn);});
+nav();show();   // last, after everything above exists (deep links like #setup)
+$("radarStick").onchange=()=>{for(const k in trails)delete trails[k];};
+}
+</script></body></html>
