@@ -1,0 +1,18 @@
+# made on each PC while DVIC runs (personal, never posted)
+slots.json
+names.json
+settings.json
+history/
+Test results/
+DVIC-log.txt
+DVIC-check.txt
+DVIC-check.html
+DVIC-voice-install-log.txt
+profiles/*.backup
+voice-model/
+wheels/
+sounds/
+
+# Python
+__pycache__/
+*.pyc
