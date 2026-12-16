@@ -1,0 +1,34 @@
+{
+  "name": "Default test - 2 controllers as 1",
+  "credit": "Squirrel Hunter XP",
+  "output": "screen",
+  "esp32_port": "COM3",
+  "same_press": "last_wins",
+  "deadzone": 0.12,
+  "passthrough": true,
+  "home": ["2", "GUIDE"],
+  "shifts": [
+    {"name": "SHIFT 1", "keys": [["2", "LB"]], "mode": "hold"},
+    {"name": "SHIFT 2", "keys": [["2", "RB"]], "mode": "lock"}
+  ],
+  "layers": {
+    "base": [
+      {"from": ["1", "X"], "to": "A"},
+      {"from": ["2", "A"], "to": "X"},
+      {"from": ["2", "BACK"], "action": {"type": "say", "text": "Squirrel Hunter X P, ready"}}
+    ],
+    "SHIFT 1": [
+      {"from": ["1", "A"], "to": "Y"},
+      {"from": ["1", "B"], "to": "RB", "mode": "turbo", "hz": 8},
+      {"from": ["1", "LX"], "to": "RX"}
+    ],
+    "SHIFT 2": [
+      {"from": ["1", "Y"], "to": "LB", "mode": "toggle"},
+      {"from": ["1", "START"], "action": {"type": "run", "command": "notepad"}}
+    ]
+  },
+  "key_map": {
+    "A": "space", "B": "e", "X": "r", "Y": "f",
+    "LX+": "d", "LX-": "a", "LY+": "s", "LY-": "w"
+  }
+}

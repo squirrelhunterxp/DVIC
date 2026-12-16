@@ -1,0 +1,144 @@
+{
+  "name": "Squirrel Hunter XP - everyday (v1.0)",
+  "credit": "Squirrel Hunter XP \u00b7 Claude AI",
+  "note": "Settings from your 11 Dec check-ups (XP, not MD - just recommendations). Change anything on the live page.",
+  "output": "screen",
+  "esp32_port": "COM3",
+  "hide_real_pads": true,
+  "same_press": "last_wins",
+  "takeover": 0.18,
+  "smooth_assist": {
+    "player": "1",
+    "strength": 0.5,
+    "ease_in": 0.4,
+    "ease_out": 0.4
+  },
+  "deadzone": 0.12,
+  "trigger_deadzone": 0.1,
+  "passthrough": true,
+  "home": [
+    [
+      "1",
+      "BACK"
+    ],
+    [
+      "1",
+      "START"
+    ]
+  ],
+  "home_hold": 1.0,
+  "watchdog": {
+    "warn": 8,
+    "release": 10,
+    "hold_ok": []
+  },
+  "palm": [],
+  "devices": {
+    "1": {
+      "bounce_ms": 80,
+      "flicker_ms": 15,
+      "stretch_ms": 80,
+      "mirror": 0.2,
+      "left": {
+        "inner": 0.12,
+        "outer": 0.95,
+        "curve": "straight",
+        "drift_fix": true
+      },
+      "right": {
+        "inner": 0.12,
+        "outer": 0.95,
+        "curve": "straight",
+        "drift_fix": true
+      }
+    },
+    "3": {
+      "bounce_ms": 80,
+      "flicker_ms": 15,
+      "stretch_ms": 80,
+      "mirror": 0.2,
+      "left": {
+        "inner": 0.12,
+        "outer": 0.9,
+        "curve": "straight",
+        "drift_fix": true
+      },
+      "right": {
+        "inner": 0.12,
+        "outer": 0.9,
+        "curve": "straight",
+        "drift_fix": true
+      }
+    }
+  },
+  "shifts": [],
+  "layers": {
+    "base": []
+  },
+  "voice": {
+    "enabled": true,
+    "mode": "wake",
+    "ptt": [
+      "1",
+      "BACK"
+    ],
+    "wake": "squirrel",
+    "min_confidence": 0.6,
+    "mic": null,
+    "commands": [
+      {
+        "say": "reload",
+        "do": {
+          "press": "X"
+        }
+      },
+      {
+        "say": "jump",
+        "do": {
+          "press": "A"
+        }
+      },
+      {
+        "say": "crouch",
+        "do": {
+          "press": "B"
+        }
+      },
+      {
+        "say": "hold fire",
+        "do": {
+          "hold": "RB",
+          "secs": 2
+        }
+      },
+      {
+        "say": "menu",
+        "do": {
+          "press": "START"
+        },
+        "confirm": true
+      },
+      {
+        "say": "quit game",
+        "do": {
+          "action": {
+            "type": "key",
+            "keys": "alt+f4"
+          }
+        },
+        "confirm": true
+      }
+    ]
+  },
+  "dvic_voice": null,
+  "key_map": {
+    "A": "space",
+    "B": "e",
+    "X": "r",
+    "Y": "f",
+    "LX+": "d",
+    "LX-": "a",
+    "LY+": "s",
+    "LY-": "w"
+  }
+}
